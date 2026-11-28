@@ -2,7 +2,7 @@
 
 **What this is:** the record of the one working session (Ryan Ginsberg with Claude Code) that built the client foundation kit: what was asked, what Ryan decided, what research informed it, what was tested, and what is still open. The kit itself is documented in `../README.md`. Read that first to use the kit; read this to know why it is the way it is.
 
-**Status:** v0.1.0, built and tested on a simulated client, not yet used with a real client. Own private repo: `Unified-Support-Solutions/client-foundation-kit` (moved out of MainBrain on 2026-11-28, Ryan's ruling: USS-owned, private, shared plugin plus upgrade).
+**Status:** v0.2.0, built and tested on a simulated client, not yet used with a real client. Own private repo: `Unified-Support-Solutions/client-foundation-kit` (moved out of MainBrain on 2026-11-28, Ryan's ruling: USS-owned, private, shared plugin plus upgrade).
 
 ## Open items (do these first)
 | Item | Owner | Notes |
