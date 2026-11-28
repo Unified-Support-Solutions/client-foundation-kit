@@ -278,6 +278,39 @@ a { color: var(--accent); }
     </div>
   </section>
 
+  <section aria-labelledby="weekly">
+    <div class="eyebrow">Every week</div>
+    <h2 id="weekly">The weekly review: how the loop turns</h2>
+    <p class="muted">At the end of the week, ask Claude for the weekly review. It reads what the week recorded and proposes what to improve. Nothing changes until you approve it.</p>
+    <ol class="steps">
+      <li><div><h3>Gather the evidence</h3><p>The week's results, changes, decisions, terms waiting on an owner, ideas in the inbox and any warnings from the health check. All of it comes straight from the files, not from memory.</p></div></li>
+      <li><div><h3>Say what happened</h3><p>Before and after for each task, what went wrong more than once, and what changed. With too few runs to see a trend, it says so.</p></div></li>
+      <li><div class="key"><h3>Propose, for three readers</h3><p>Three to five proposals, each with the evidence behind it and an owner.</p></div></li>
+      <li><div><h3>You decide</h3><p>Apply, leave or drop each proposal. After any change to a skill or a definition, the saved tests run again.</p></div></li>
+      <li><div><h3>Save the review</h3><p>A dated review in the Trust layer, the decisions recorded, and a line in the change log.</p></div></li>
+    </ol>
+    <div class="results">
+      <div><span class="lab">For you and your team</span><p>Terms to confirm with their owner, files to recheck, the next task when this one has settled.</p></div>
+      <div><span class="lab">For your foundation</span><p>A step to add to a skill, a definition to tighten, a new test from this week's mistake, a rule that would have prevented a problem, or something to remove.</p></div>
+      <div><span class="lab">For the kit</span><p>Anything in the foundation itself that got in the way. Your consultant collects it, so the kit improves for every client.</p></div>
+    </div>
+
+    <p class="illus">From the test run with the sample company. The customers and numbers are made up.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Step</th><th>What the review did</th></tr></thead>
+        <tbody>
+          <tr><td>What happened</td><td>Weekly client update: 75 minutes estimated before, 45 minutes this week, still 2 corrections. "Too early to call a trend." The same gap appeared twice: an open escalation was missing.</td></tr>
+          <tr><td>Proposals</td><td><strong>You:</strong> confirm three terms with Sam. <strong>Foundation:</strong> add an escalation check to the skill; fix the date format. <strong>Kit:</strong> the evidence step was too slow, and two counts did not match.</td></tr>
+          <tr><td>You decide</td><td>Dana approved the two foundation changes and left the rest for herself.</td></tr>
+          <tr><td>Tests</td><td class="p">The saved test caught a side effect: after the change, the update stopped flagging accounts that might be at risk. The review stopped and offered three options. A third step fixed it, and the test passed all 8 checks.</td></tr>
+          <tr><td>Saved</td><td>The review, three decisions, a change-log line, and kit feedback. The kit fixed all three problems in its next version.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">The session briefing says when a review is due, and the health check warns after two weeks without one.</p>
+  </section>
+
   <section>
     <div class="eyebrow">What the prompt does</div>
     <h2>The setup, in the order it runs</h2>
@@ -442,6 +475,7 @@ a { color: var(--accent); }
     <ul class="plain">
       <li>Run the same task through its skill the next two or three times it comes up, and record each result.</li>
       <li>Confirm each term with its owner. A confirmed term is checked again every 90 days.</li>
+      <li>At the end of each week, ask Claude for the weekly review, and decide which of its proposals to apply.</li>
       <li>Pick the next task from your saved list, or ask Claude to find one. Each task fills more of the layers.</li>
       <li>Run the health check on each check-in: <code>node .claude/hooks/check.mjs</code>. It ends with <span class="mono">READY</span>, <span class="mono">WORKING, with gaps</span> or <span class="mono">NOT READY</span>, and says what to do next.</li>
     </ul>
