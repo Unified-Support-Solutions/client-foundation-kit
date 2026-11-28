@@ -68,8 +68,15 @@ else {
   say(chosen ? 'PASS' : 'WARN', `${cand.length} task candidate(s), ${chosen} chosen or in use${chosen ? '' : ': choose one'}`);
   if (!open) say('WARN', 'no candidate left for the next task: run find-next-task again');
 }
+{
+  let rv = [];
+  try { rv = fs.readdirSync(path.join(root, '4-trust/reviews')).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort(); } catch {}
+  const last = rv.at(-1)?.slice(0, 10);
+  if (last) Date.now() - Date.parse(last) > 14 * 864e5 ? say('WARN', `no weekly review since ${last}: run the weekly-review skill`) : say('PASS', `last weekly review ${last}`);
+  else if (rows.length) say('WARN', 'no weekly review yet: run the weekly-review skill at the end of the week');
+}
 let taskSkills = [];
-try { taskSkills = fs.readdirSync(path.join(root, '3-intelligence/skills'), { withFileTypes: true }).filter((e) => e.isDirectory() && !['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system'].includes(e.name)).map((e) => e.name); } catch {}
+try { taskSkills = fs.readdirSync(path.join(root, '3-intelligence/skills'), { withFileTypes: true }).filter((e) => e.isDirectory() && !['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system', 'weekly-review'].includes(e.name)).map((e) => e.name); } catch {}
 taskSkills.length ? say('PASS', `${taskSkills.length} task skill(s): ${taskSkills.join(', ')}`) : say('WARN', 'no task skill yet: turn the first task into 3-intelligence/skills/<task>/SKILL.md');
 const evalCases = [];
 for (const s of taskSkills) {
@@ -100,7 +107,7 @@ else {
 rd('4-trust/decisions.md') ? say('PASS', `decisions record exists (${tableRows('4-trust/decisions.md', 'Date').length} decision(s))`) : say('FAIL', '4-trust/decisions.md is missing');
 
 console.log('\nFRESHNESS (context rot)');
-const KIT_SKILLS = ['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system'];
+const KIT_SKILLS = ['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system', 'weekly-review'];
 const LOGS = ['README.md', 'ontology.md', 'change-log.md', 'results.md', 'decisions.md', 'system-access.md', 'task-candidates.md'];
 const knowledge = [];
 const walkK = (d) => {
@@ -150,8 +157,10 @@ for (const [ev, file] of [['SessionStart', 'session-start.mjs'], ['UserPromptSub
   const exists = fs.existsSync(path.join(dir, file));
   wired && exists ? say('PASS', `${ev} -> ${file}`) : say('FAIL', `${ev} -> ${file} ${exists ? 'is not registered in settings.json' : 'file is missing'}`);
 }
-const t = spawnSync('node', [path.join(dir, 'test.mjs')], { encoding: 'utf8' });
-t.status === 0 ? say('PASS', 'hook tests: all pass') : say('FAIL', `hook tests failed:\n${t.stdout.split('\n').filter((l) => l.startsWith('FAIL')).join('\n')}`);
+const QUICK = process.argv.includes('--quick');
+const t = QUICK ? { status: 0 } : spawnSync('node', [path.join(dir, 'test.mjs')], { encoding: 'utf8' });
+if (QUICK) console.log('NOTE  --quick: hook tests and plugin checks skipped');
+else t.status === 0 ? say('PASS', 'hook tests: all pass') : say('FAIL', `hook tests failed:\n${t.stdout.split('\n').filter((l) => l.startsWith('FAIL')).join('\n')}`);
 
 console.log('\nSURFACES (skills reach Chat, Cowork and Code through the plugin)');
 let plugin = null;
@@ -169,14 +178,16 @@ for (const n of skillDirs) {
   else if (!/^---\r?\n[\s\S]*?description:\s*\S[\s\S]*?\r?\n---/.test(md)) say('FAIL', `skill ${n}: SKILL.md needs a header on line 1 with a description`);
   else say('PASS', `skill ${n}`);
 }
-const pl = spawnSync('claude', ['plugin', 'list', '--json'], { encoding: 'utf8', timeout: 60000 });
+const pl = QUICK ? { error: null, stdout: '[]', quick: true } : spawnSync('claude', ['plugin', 'list', '--json'], { encoding: 'utf8', timeout: 60000 });
 let shared = null;
 try { shared = JSON.parse(pl.stdout).find((p) => /^foundation@/.test(p.id)); } catch {}
-if (pl.error) say('WARN', 'could not list plugins (Claude Code not on PATH)');
+if (pl.quick) {}
+else if (pl.error) say('WARN', 'could not list plugins (Claude Code not on PATH)');
 else if (!shared) say('WARN', 'the shared "foundation" plugin is not installed in Claude Code: add the kit repo as a marketplace and install it (setup Step 10). If you installed it on claude.ai, it arrives at the next session start.');
 else say(shared.enabled ? 'PASS' : 'WARN', `shared foundation plugin ${shared.version}${shared.enabled ? '' : ' is installed but disabled'}`);
-const v = spawnSync('claude', ['plugin', 'validate', '.'], { cwd: root, encoding: 'utf8', timeout: 60000 });
-if (v.error) say('WARN', 'could not run "claude plugin validate" (Claude Code not on PATH)');
+const v = QUICK ? { quick: true } : spawnSync('claude', ['plugin', 'validate', '.'], { cwd: root, encoding: 'utf8', timeout: 60000 });
+if (v.quick) {}
+else if (v.error) say('WARN', 'could not run "claude plugin validate" (Claude Code not on PATH)');
 else v.status === 0 ? say('PASS', 'claude plugin validate passed') : say('FAIL', `claude plugin validate failed:\n${(v.stdout + v.stderr).split('\n').filter((l) => /✘|error/i.test(l)).join('\n')}`);
 console.log('NOTE  Kit version: ' + ((rd('.claude/KIT_VERSION') || 'unknown').trim()) + '. Upgrade with: node <kit repo>/kit/.claude/install.mjs <this folder> --upgrade');
 console.log('NOTE  Hooks (meaning, guard, change log) run in Claude Code. In Cowork, project hooks are not documented; do not rely on them. In Chat, hooks never run: the use-the-foundation skill carries the rules there.');
@@ -204,7 +215,13 @@ if (process.argv.includes('--evals')) {
     const sc = scoreEval(r.stdout, e);
     sc.passed ? say('PASS', `eval ${s}/${c}: all ${sc.results.length} checks pass`) : say('FAIL', `eval ${s}/${c}: ${sc.results.filter((x) => !x.pass).map((x) => `${x.kind} "${x.item}"`).join('; ')}`);
     if (sc.human.length) console.log(`NOTE  eval ${s}/${c}: a person checks: ${sc.human.join('; ')}`);
-    try { fs.mkdirSync(path.join(root, '.claude/state'), { recursive: true }); fs.writeFileSync(path.join(root, '.claude/state', `eval-${s}-${c}.md`), r.stdout); } catch {}
+    try {
+      const st = path.join(root, '.claude/state'); fs.mkdirSync(st, { recursive: true });
+      const cur = path.join(st, `eval-${s}-${c}.md`), prev = path.join(st, `eval-${s}-${c}.previous.md`);
+      if (fs.existsSync(cur)) fs.renameSync(cur, prev);
+      fs.writeFileSync(cur, r.stdout);
+      if (fs.existsSync(prev)) console.log(`NOTE  eval ${s}/${c}: previous answer kept in .claude/state/eval-${s}-${c}.previous.md to compare`);
+    } catch {}
   }
   console.log('NOTE  Last answers are saved in .claude/state/eval-*.md for a person to read.');
 }

@@ -115,7 +115,7 @@ for (const rel of files) {
 }
 
 if (upgrade) {
-  const moved = ['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system']
+  const moved = ['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system', 'weekly-review']
     .filter((n) => exists(path.join('3-intelligence', 'skills', n)));
   if (moved.length) plan.conflict.push(`3-intelligence/skills/: ${moved.join(', ')} now come from the shared foundation plugin. Install the plugin, then remove these old copies yourself (nothing is deleted by the installer).`);
 }

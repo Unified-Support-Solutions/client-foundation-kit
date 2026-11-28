@@ -41,6 +41,10 @@ The client drives. Ask them to share their screen and type `Give me the foundati
 - **Confirm, then date.** When an owner confirms a file or a term, its `checked:` date is updated. The check warns after 90 days.
 - **Keep `CLAUDE.md` short.** It loads in every session. Detail belongs in the layer files; the check warns when it grows too large.
 
+## On each check-in after the tour
+- Run the check together, then read the latest `4-trust/reviews/<date>.md`.
+- Collect the **Kit feedback** section from each review. It is how the kit improves for every client: turn each item into a change in the kit repo, note it in `CHANGELOG.md`, and release a new version.
+
 ## Close the call
 - One next task, and the date it will next run.
 - One piece to add from the menu, with an owner.

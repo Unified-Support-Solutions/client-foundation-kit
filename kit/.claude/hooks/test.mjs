@@ -85,6 +85,17 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+// Weekly-review evidence (week-data.mjs) on the fixture copy
+{
+  const today = new Date().toISOString().slice(0, 10);
+  fs.appendFileSync(path.join(fixture, '4-trust/results.md'), `| ${today} | sample-task | 60 min (est.) | 30 min, 1 correction | keep |\n`);
+  fs.appendFileSync(path.join(fixture, '4-trust/change-log.md'), `| ${today} | sample change | Tester |\n`);
+  const w = spawnSync('node', [path.join(fixture, '.claude/hooks/week-data.mjs')], { encoding: 'utf8', timeout: 180000, env: { ...process.env, CLAUDE_PROJECT_DIR: fixture } });
+  let j = null; try { j = JSON.parse(w.stdout); } catch {}
+  check('week-data reads this week\'s results and change log', !!j && j.results_this_period.some((r) => r.task === 'sample-task') && j.change_log_this_period.some((l) => /sample change/.test(l)), (w.stdout || w.stderr).slice(0, 300));
+  check('week-data lists terms waiting on an owner', !!j && j.terms.to_confirm.length === 3);
+}
+
 // Evals scorer
 {
   const { parseExpected, scoreEval } = await import('./lib.mjs');

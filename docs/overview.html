@@ -116,6 +116,61 @@ ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* one prompt, two ways */
+.prompt-box { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--surface); }
+.prompt-box .q { font-family: var(--display); font-weight: 500; font-size: 1.1rem; flex: 1 1 260px; min-width: 0; }
+.prompt-box .q::before { content: "You type  "; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); display: block; font-weight: 400; }
+.play { font: 500 0.9rem var(--body); border: 1px solid var(--accent); background: var(--accent); color: var(--bg); border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+.play:hover { filter: brightness(1.08); }
+.lanes { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.lane-head, .stage { display: grid; grid-template-columns: 112px 1fr 1fr; }
+.lane-head > div { padding: 10px 14px; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--surface); border-bottom: 1px solid var(--line); }
+.lane-head > div.f { color: var(--accent); }
+.stage > div { padding: 12px 14px; border-bottom: 1px solid var(--line); min-width: 0; font-size: 0.92rem; transition: background 0.25s, opacity 0.25s; }
+.stage:last-child > div { border-bottom: 0; }
+.stage .when { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); padding-top: 14px; }
+.stage .chat { color: var(--muted); }
+.stage .fdn { border-left: 1px solid var(--line); background: color-mix(in srgb, var(--accent-soft) 55%, var(--bg)); }
+.stage .chat { border-left: 1px solid var(--line); }
+.stage .mech { display: block; margin-top: 6px; font-family: var(--mono); font-size: 0.7rem; color: var(--accent); letter-spacing: 0.02em; }
+.stage .warn { color: var(--warm); font-weight: 500; }
+.lanes.playing .stage > div { opacity: 0.35; }
+.lanes.playing .stage.on > div { opacity: 1; }
+.lanes.playing .stage.on .fdn { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+
+/* the loop */
+.loop-wrap { display: grid; grid-template-columns: minmax(0, 300px) 1fr; gap: 24px; align-items: center; }
+.loop-wrap svg { width: 100%; height: auto; max-width: 300px; }
+.loop-wrap svg text { font-family: var(--body); font-size: 12.5px; fill: var(--fg); }
+.loop-wrap svg .small { font-size: 10.5px; fill: var(--muted); font-family: var(--mono); }
+.loop-steps { display: grid; gap: 10px; }
+.loop-steps div { display: grid; gap: 2px; }
+.runs { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.run { display: grid; grid-template-columns: 70px 1fr 1fr; }
+.run > div { padding: 12px 14px; border-bottom: 1px solid var(--line); min-width: 0; font-size: 0.9rem; }
+.run:last-child > div { border-bottom: 0; }
+.run.head > div { background: var(--surface); font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.run.head > div.f { color: var(--accent); }
+.run .n { font-family: var(--display); font-weight: 600; color: var(--accent); }
+.run .chat { color: var(--muted); border-left: 1px solid var(--line); }
+.run .fdn { border-left: 1px solid var(--line); }
+.kept { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.kept span { font-family: var(--mono); font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); }
+.illus { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+.cant { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.cant > div { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 4px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .stage > div { transition: none; } }
+
+@media (max-width: 600px) {
+  .lane-head, .stage { grid-template-columns: 1fr 1fr; }
+  .lane-head > div:first-child { display: none; }
+  .stage .when { grid-column: 1 / -1; padding-bottom: 0; border-bottom: 0; }
+  .stage .chat { border-left: 0; }
+  .run { grid-template-columns: 44px 1fr 1fr; }
+  .loop-wrap, .cant { grid-template-columns: 1fr; }
+  .loop-wrap svg { margin: 0 auto; }
+}
+
 @media (max-width: 600px) {
   .contrast, .results { grid-template-columns: 1fr; }
   .ev { grid-template-columns: 1fr; gap: 4px; }
@@ -140,6 +195,88 @@ a { color: var(--accent); }
       </div>
     </div>
   </header>
+
+  <section aria-labelledby="two-ways">
+    <div class="eyebrow">How a prompt works</div>
+    <h2 id="two-ways">One question, two ways</h2>
+    <p class="muted">The same question, asked in a regular chat and in a folder with the foundation installed. Each step on the right happened in a test run with a sample company, with made-up customers in a test CRM.</p>
+    <div class="prompt-box">
+      <div class="q">"How many live customers are at risk right now?"</div>
+      <button class="play" id="play" type="button">Play the prompt</button>
+    </div>
+    <div class="lanes" id="lanes">
+      <div class="lane-head"><div>Step</div><div>Regular chat</div><div class="f">With the foundation</div></div>
+      <div class="stage"><div class="when">Before you type</div>
+        <div class="chat">Starts empty. Knows nothing about your company, your team or last week.</div>
+        <div class="fdn">A short briefing loads: who the team is, the rules, the latest changes, what is still unconfirmed, and the last results.<span class="mech">session briefing</span></div></div>
+      <div class="stage"><div class="when">Your words</div>
+        <div class="chat">"Live customers" and "at risk" get a general meaning that sounds right.</div>
+        <div class="fdn">Your definitions arrive with the question. Active customer: a renewal date ahead and a login in the last 30 days. <span class="warn">At-risk: not confirmed yet. Owner: Sam.</span><span class="mech">meaning step · your ontology</span></div></div>
+      <div class="stage"><div class="when">How it is done</div>
+        <div class="chat">Claude makes up the steps each time.</div>
+        <div class="fdn">The task's skill sets the steps and the checks a person runs before the answer is used.<span class="mech">task skill</span></div></div>
+      <div class="stage"><div class="when">The facts</div>
+        <div class="chat">You paste numbers in, or Claude works without them.</div>
+        <div class="fdn">Claude reads the CRM through a connected app. Reading is allowed. A change waits for the named approver.<span class="mech">connected app · access rules</span></div></div>
+      <div class="stage"><div class="when">Safety</div>
+        <div class="chat">Only your attention stops a wrong action.</div>
+        <div class="fdn">Stopped before they happen: saving passwords, deleting files, unapproved CRM changes. An instruction hidden in a CRM note was quoted and ignored.<span class="mech">safety checks · hidden-instruction watch</span></div></div>
+      <div class="stage"><div class="when">The answer</div>
+        <div class="chat">Fluent and confident, whether it is right or not.</div>
+        <div class="fdn">The count, where each number came from, and a flag: "at-risk" is your team's draft definition, so check with Sam before you rely on it.<span class="mech">rules · sources · flags</span></div></div>
+      <div class="stage"><div class="when">Afterwards</div>
+        <div class="chat">The tab closes. Nothing is kept.</div>
+        <div class="fdn">The change log records what changed and who. The results file records the time it took and the corrections needed.<span class="mech">change log · results</span></div></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="better">
+    <div class="eyebrow">Over time</div>
+    <h2 id="better">Why it gets better each time</h2>
+    <p class="muted">A chat is as good as the question you type today. The foundation keeps what each run teaches, and checks that it still works.</p>
+    <div class="loop-wrap">
+      <svg viewBox="0 0 300 300" role="img" aria-label="The improvement loop: run the task, measure it, correct the skill or the definitions, test with saved examples, then run again.">
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs>
+        <circle cx="150" cy="150" r="96" fill="none" stroke="var(--line)" stroke-width="2"/>
+        <path d="M 196 66 A 96 96 0 0 1 234 104" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+        <path d="M 234 196 A 96 96 0 0 1 196 234" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+        <path d="M 104 234 A 96 96 0 0 1 66 196" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+        <path d="M 66 104 A 96 96 0 0 1 104 66" fill="none" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"/>
+        <g><circle cx="150" cy="54" r="30" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="150" y="58" text-anchor="middle">Run</text></g>
+        <g><circle cx="246" cy="150" r="30" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="246" y="154" text-anchor="middle">Measure</text></g>
+        <g><circle cx="150" cy="246" r="30" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="150" y="250" text-anchor="middle">Correct</text></g>
+        <g><circle cx="54" cy="150" r="30" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="54" y="154" text-anchor="middle">Test</text></g>
+        <text x="150" y="146" text-anchor="middle" class="small">each loop</text>
+        <text x="150" y="162" text-anchor="middle" class="small">leaves a file</text>
+      </svg>
+      <div class="loop-steps">
+        <div><h3>Run</h3><p class="muted">The task runs through its skill, with your definitions and rules.</p></div>
+        <div><h3>Measure</h3><p class="muted">Time, corrections and what was missing go into the results file, next to the "before".</p></div>
+        <div><h3>Correct</h3><p class="muted">A correction becomes a step in the skill, a confirmed definition or a recorded decision, not a note in someone's head.</p></div>
+        <div><h3>Test</h3><p class="muted">Saved examples, with a checklist written by the task's owner, run again after any change, so a fix in one place cannot quietly break another.</p></div>
+      </div>
+    </div>
+
+    <p class="illus">How it builds, run by run. An illustration of the pattern, not measured data.</p>
+    <div class="runs">
+      <div class="run head"><div>Run</div><div>Regular chat</div><div class="f">With the foundation: what is kept</div></div>
+      <div class="run"><div class="n">1</div><div class="chat">You explain the company, the task and the terms.</div>
+        <div class="fdn">How the task is done today is recorded. The first skill and three definitions are written.<div class="kept"><span>baseline</span><span>skill v1</span><span>3 terms</span></div></div></div>
+      <div class="run"><div class="n">2</div><div class="chat">You explain it all again. The same gap appears.</div>
+        <div class="fdn">"Escalations were missing" becomes a step in the skill. Sam confirms what "at-risk" means.<div class="kept"><span>skill v2</span><span>term confirmed</span></div></div></div>
+      <div class="run"><div class="n">3</div><div class="chat">A changed habit goes unnoticed until a client sees the mistake.</div>
+        <div class="fdn">Someone edits a definition. The saved examples catch the broken update before it is sent.<div class="kept"><span>test caught it</span></div></div></div>
+      <div class="run"><div class="n">4</div><div class="chat">Still starts from zero.</div>
+        <div class="fdn">The results show the work is reliable, so the team records a decision: CRM updates no longer wait for approval.<div class="kept"><span>decision recorded</span><span>more trust, earned</span></div></div></div>
+    </div>
+
+    <div class="cant">
+      <div><h3>The team shares it</h3><p class="muted">One set of definitions and rules for everyone, not what one person remembers to type.</p></div>
+      <div><h3>The rules hold</h3><p class="muted">In Claude Code, safety checks block actions the rules forbid, whatever the prompt says.</p></div>
+      <div><h3>It outlasts people</h3><p class="muted">What your people know is written down, so it stays when someone leaves.</p></div>
+      <div><h3>It proves itself</h3><p class="muted">Before and after, run by run, so you know whether it is worth the upkeep. If it is not, you simplify or drop it.</p></div>
+    </div>
+  </section>
 
   <section>
     <div class="eyebrow">What the prompt does</div>
@@ -315,6 +452,26 @@ a { color: var(--accent); }
     <h2>One foundation, several people</h2>
     <p class="muted">The shared file holds the company, the team, the rules and the definitions, and everyone uses the same one. Each person also keeps a short private file with their role, their priorities and how they like to work. It stays on their computer. The change log records who made each change.</p>
   </section>
+
+  <script>
+  (function () {
+    var btn = document.getElementById('play'), lanes = document.getElementById('lanes');
+    if (!btn || !lanes) return;
+    var stages = lanes.querySelectorAll('.stage'), timer = null;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function stop() { clearInterval(timer); timer = null; lanes.classList.remove('playing'); stages.forEach(function (s) { s.classList.remove('on'); }); btn.textContent = 'Play the prompt'; }
+    btn.addEventListener('click', function () {
+      if (timer) { stop(); return; }
+      var i = 0; lanes.classList.add('playing'); btn.textContent = 'Stop';
+      var step = function () {
+        stages.forEach(function (s, k) { s.classList.toggle('on', k === i); });
+        if (!reduce) stages[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        i += 1; if (i > stages.length) stop();
+      };
+      step(); timer = setInterval(step, reduce ? 2600 : 1900);
+    });
+  })();
+  </script>
 
   <p class="foot">The folder is yours: plain files in your own private repository, with no software to buy. Everything Claude builds is written in plain English so your team can read and change it.</p>
 

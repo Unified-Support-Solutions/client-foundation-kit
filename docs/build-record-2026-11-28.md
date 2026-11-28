@@ -32,6 +32,7 @@
 11. Run the full tour end to end. **Done:** see `tour-test-2026-11-28.md`.
 12. Evals and prompt injection. **Ruled:** both, plus a facilitator note.
 13. Context rot. **Ruled:** staleness dates, a size limit on the instruction files, session habits.
+15. End-of-week self-improvement. **Built:** `weekly-review` skill and `week-data.mjs` (v0.2.0). Tested live on the Northwind client: two proposals applied, the eval caught a regression the new steps caused (the at-risk flag disappeared), a third step fixed it, three decisions recorded, review saved with kit feedback. Its kit feedback found three bugs (slow evidence script, mismatched to-confirm counts, test probes in the client log), fixed in the same version.
 14. Make it its own repo. **Ruled:** `Unified-Support-Solutions`, private, shared plugin plus upgrade. Built: the repo is a marketplace for the `foundation` plugin; `install.mjs --upgrade`; CHANGELOG and version file; CI running the hook tests and plugin validation.
 
 ## Design decisions and why

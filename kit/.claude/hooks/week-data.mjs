@@ -1,0 +1,52 @@
+// Gather the evidence for a weekly review, straight from the files. Prints JSON.
+//   node .claude/hooks/week-data.mjs            the last 7 days
+//   node .claude/hooks/week-data.mjs --days 14
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const root = process.env.CLAUDE_PROJECT_DIR || path.resolve(dir, '../..');
+process.env.CLAUDE_PROJECT_DIR = root;
+const { loadOntology } = await import('./lib.mjs');
+const i = process.argv.indexOf('--days');
+const days = i > 0 ? Number(process.argv[i + 1]) || 7 : 7;
+const to = new Date(); const from = new Date(to - days * 864e5);
+const iso = (d) => d.toISOString().slice(0, 10);
+const rd = (p) => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return ''; } };
+const rows = (p) => rd(p).split('\n').filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l));
+const inWeek = (l) => { const d = l.match(/\d{4}-\d{2}-\d{2}/)[0]; return d >= iso(from) && d <= iso(to); };
+
+const results = rows('4-trust/results.md').map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+const byTask = {};
+for (const r of results) (byTask[r[1]] ||= []).push({ date: r[0], before: r[2], after: r[3], keep: r[4] });
+
+const terms = loadOntology();
+const stale = terms.filter((t) => (t.status || '').toLowerCase() === 'confirmed' && (!/^\d{4}-\d{2}-\d{2}$/.test(t.checked || '') || Date.now() - Date.parse(t.checked) > 90 * 864e5)).map((t) => t.term);
+
+let check = [];
+const c = spawnSync('node', [path.join(dir, 'check.mjs'), '--quick'], { encoding: 'utf8', timeout: 60000, env: process.env });
+check = (c.stdout || '').split('\n').filter((l) => /^(WARN|FAIL)/.test(l));
+
+let inbox = [];
+try { inbox = fs.readdirSync(path.join(root, '_inbox')).filter((f) => f !== 'README.md'); } catch {}
+let evals = [];
+try { evals = fs.readdirSync(path.join(root, '.claude/state')).filter((f) => f.startsWith('eval-') && !f.endsWith('.previous.md')).map((f) => ({ file: f, ran: iso(fs.statSync(path.join(root, '.claude/state', f)).mtime) })); } catch {}
+let reviews = [];
+try { reviews = fs.readdirSync(path.join(root, '4-trust/reviews')).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort(); } catch {}
+
+const out = {
+  period: { from: iso(from), to: iso(to), days },
+  last_review: reviews.at(-1) || null,
+  change_log_this_period: rows('4-trust/change-log.md').filter(inWeek),
+  results_this_period: results.filter((r) => r[0] >= iso(from)).map((r) => ({ date: r[0], task: r[1], before: r[2], after: r[3], keep: r[4] })),
+  results_by_task_all_time: byTask,
+  decisions_this_period: rows('4-trust/decisions.md').filter(inWeek),
+  terms: { total: terms.length, to_confirm: terms.filter((t) => (t.status || '').toLowerCase() !== 'confirmed' && (t.status || '').toLowerCase() !== 'retired').map((t) => `${t.term} (owner: ${t.owner || 'none'})`), stale_confirmed: stale },
+  task_candidates: rd('3-intelligence/task-candidates.md').split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*(Task|---)/.test(l)),
+  inbox,
+  evals_last_run: evals,
+  check_warnings_and_failures: check,
+};
+process.stdout.write(JSON.stringify(out, null, 2) + '\n');

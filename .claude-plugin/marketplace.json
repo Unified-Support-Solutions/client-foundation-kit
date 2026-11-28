@@ -1,8 +1,14 @@
 {
   "name": "client-foundation-kit",
   "description": "Shared skills for five-layer client foundations.",
-  "owner": { "name": "Unified Support Solutions" },
+  "owner": {
+    "name": "Unified Support Solutions"
+  },
   "plugins": [
-    { "name": "foundation", "source": "./plugin", "description": "Shared foundation skills: use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system." }
+    {
+      "name": "foundation",
+      "source": "./plugin",
+      "description": "Shared foundation skills: use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system, weekly-review."
+    }
   ]
 }

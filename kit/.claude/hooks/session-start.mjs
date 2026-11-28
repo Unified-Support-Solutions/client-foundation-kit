@@ -12,16 +12,26 @@ function resultsLine() {
   return `Results (4-trust/results.md), latest:\n${rows.slice(-2).join('\n')}`;
 }
 
+function reviewLine() {
+  let files = [];
+  try { files = fs.readdirSync(path.join(ROOT, '4-trust/reviews')).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort(); } catch {}
+  const last = files.at(-1)?.slice(0, 10);
+  const age = last ? Math.floor((Date.now() - Date.parse(last)) / 864e5) : null;
+  if (last && age < 7) return '';
+  return last ? `Weekly review due: the last one was ${last} (${age} days ago). Offer the weekly-review skill once the user's task is done.` : 'No weekly review yet. Once a task has run, offer the weekly-review skill at the end of the week.';
+}
+
 const log = changeLogTail(5);
 const skills = skillsIndex();
 const terms = loadOntology();
 const parts = [
   'FOUNDATION ORIENTATION',
   log.length ? `Last changes (4-trust/change-log.md):\n${log.join('\n')}` : 'No changes logged yet.',
-  `Items still to confirm: ${toConfirmCount()}. Do not treat them as fact.`,
+  (() => { const tc = terms.filter((t) => !['confirmed', 'retired'].includes((t.status || '').toLowerCase())).length; const all = toConfirmCount(); return `Still to confirm: ${tc} term(s) in the ontology, plus ${Math.max(all - tc, 0)} other [TO CONFIRM] note(s) across the files. Do not treat them as fact.`; })(),
   resultsLine(),
+  reviewLine(),
   `Ontology: ${terms.length} terms in 2-customer-value-model/ontology.md. Matching definitions arrive with each prompt.`,
-  'Shared skills (foundation plugin): use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system.',
+  'Shared skills (foundation plugin): use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system, weekly-review.',
   skills.length ? `Your task skills (3-intelligence/skills/; descriptions in /skills):\n${skills.join('\n')}` : 'No task skills yet.',
 ];
-emit('SessionStart', parts.join('\n\n').slice(0, 2000));
+emit('SessionStart', parts.filter(Boolean).join('\n\n').slice(0, 2000));

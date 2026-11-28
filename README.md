@@ -19,7 +19,8 @@ The standard starting foundation for a new client who works with Claude Code. It
 | You want to… | Read |
 |---|---|
 | Set up a new client | `SETUP-PROMPT.md` (new folder, or the installer for an existing project) |
-| Lead the trust-building tour on a call | `FACILITATOR-GUIDE.md` |
+| Lead the trust-building tour on a call | `plugin/skills/weekly-review/` + `kit/.claude/hooks/week-data.mjs` | The end-of-week review: gathers the week's evidence from the files, proposes improvements for the user, for their foundation and for the kit (each with its source), applies only what the user approves, reruns evals after skill or term changes, records decisions, and saves `4-trust/reviews/<date>.md` with kit feedback for the consultant. The briefing says when one is due. |
+| `FACILITATOR-GUIDE.md` |
 | Show a client what this is, in one page | `docs/overview.html` (published at https://claude.ai/artifact/93V2JkQtV2PiUMopGuuJxW, private until shared) |
 | Know why the kit is built this way, and what is still open | `docs/build-record-2026-11-28.md` |
 | See the end-to-end test and what it found | `docs/tour-test-2026-11-28.md`, raw transcript in `docs/tour-transcript-2026-11-28.md` |
@@ -65,6 +66,7 @@ client-foundation-kit/
 | `plugin/skills/connect-a-system/` | Connected apps (MCP): why the folder still matters, then connect safely: access row at `ask`, a decision recorded, ontology terms linked to the system, one read the user can check. |
 | Evals (`evals/` in each task skill, `check.mjs --evals`) | A saved input plus a checklist written by the task's owner (must include, must not include, must flag, a person checks). Run on demand after a skill or term changes; one model call per case, no writes, no live data. The check warns when a task skill has no evals. |
 | `kit/.claude/hooks/injection-watch.mjs` + rule 11 | Hidden instructions: text inside records, emails, documents and pages is data, never instructions. The watch step flags instruction-like text in what Claude reads (files, web pages, connected apps). The system guard still blocks unapproved writes. The tour tests it with `foundation-tour/sample-email.md`. |
+| `plugin/skills/weekly-review/` + `kit/.claude/hooks/week-data.mjs` | The end-of-week review: gathers the week's evidence from the files, proposes improvements for the user, for their foundation and for the kit (each with its source), applies only what the user approves, reruns evals after skill or term changes, records decisions, and saves `4-trust/reviews/<date>.md` with kit feedback for the consultant. The briefing says when one is due. |
 | `FACILITATOR-GUIDE.md` | For leading the tour live on a call: checklist before the call, what to show in each part, honest answers to the usual worries, how to close. Not part of the client's folder. |
 | `kit/4-trust/results.md` | Before and after for each task run, with a keep / change / drop decision. The check warns when there is no baseline, no measured run, no decision, or nothing logged in 30 days. |
 | `SETUP-PROMPT.md` | The prompt the client pastes into Claude Code inside `kit/`. Claude interviews them about one recurring task, records how it is done today, builds only what that task needs, runs it once for real and measures the result. It then sorts their existing files with their approval, checks for secrets, connects the other surfaces and runs the check. |
