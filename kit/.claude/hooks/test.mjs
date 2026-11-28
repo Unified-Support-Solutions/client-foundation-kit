@@ -96,6 +96,30 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   check('week-data lists terms waiting on an owner', !!j && j.terms.to_confirm.length === 3);
 }
 
+// Action log: a change is recorded without content; a read is not recorded
+{
+  const al = (tool, input, resp) => run('action-log.mjs', { tool_name: tool, tool_input: input, tool_response: resp, session_id: 'sess12345678' });
+  const f = path.join(fixture, '4-trust/actions.md');
+  const before = fs.readFileSync(f, 'utf8');
+  al('mcp__northwindcrm__search_companies', { query: 'Contoso' }, '[]');
+  check('action log ignores reads', fs.readFileSync(f, 'utf8') === before);
+  al('mcp__northwindcrm__update_company', { name: 'Contoso', field: 'notes', value: 'SECRET-CONTENT', to: 'pat@example.com' }, { content: [{ type: 'text', text: 'updated' }] });
+  const after = fs.readFileSync(f, 'utf8');
+  check('action log records a change', /\| northwindcrm \| update_company \| name=Contoso \| done \|/.test(after), after.slice(before.length));
+  check('action log records no content', !/SECRET-CONTENT|pat@example\.com/.test(after));
+  al('mcp__northwindcrm__update_company', { name: 'Ghost' }, { isError: true, content: [{ type: 'text', text: 'company not found' }] });
+  check('action log marks a failed change as error', /name=Ghost \| error \|/.test(fs.readFileSync(f, 'utf8')));
+}
+
+// Working note shows in the briefing
+{
+  fs.mkdirSync(path.join(fixture, '.claude/state'), { recursive: true });
+  fs.writeFileSync(path.join(fixture, '.claude/state/working.md'), 'Task: weekly update for Fabrikam\nDone: CRM read\nNext: draft risks');
+  check('briefing shows work in progress', /Work in progress[\s\S]*Fabrikam/.test(ctx(run('session-start.mjs', {}))));
+  fs.writeFileSync(path.join(fixture, '.claude/state/working.md'), '');
+  check('briefing stays quiet when the working note is empty', !/Work in progress/.test(ctx(run('session-start.mjs', {}))));
+}
+
 // Evals scorer
 {
   const { parseExpected, scoreEval } = await import('./lib.mjs');

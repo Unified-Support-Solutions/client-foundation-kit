@@ -61,10 +61,10 @@ client-foundation-kit/
 | Path | What it is |
 |---|---|
 | `kit/` five layer folders | `1-data-identity-context` to `5-interface`, a README in each, and `_inbox/` for anything that fits no layer yet |
-| `kit/CLAUDE.md` | The shared rules for everyone who uses the folder (13 rules), with blanks the setup fills in |
+| `kit/CLAUDE.md` | The shared rules for everyone who uses the folder (16 rules), with blanks the setup fills in |
 | `kit/CLAUDE.local.example.md` | Each person copies it to `CLAUDE.local.md` (their role, priorities, how they like to work). Claude Code loads it; git ignores it. So one foundation serves a team |
 | `kit/2-customer-value-model/ontology.md` | Each business term: the words people type for it, its definition, where it lives, its owner and its status. Claude treats an unconfirmed term as a question |
-| `kit/4-trust/` | `change-log.md` (what changed, who), `results.md` (before and after per task run), `decisions.md` (what was decided, who, why), `system-access.md` (what Claude may change in each outside system, and who approves), `reviews/` (weekly reviews) |
+| `kit/4-trust/` | `change-log.md` (what changed, who), `actions.md` (changes made in outside systems, written automatically), `results.md` (before and after per task run), `decisions.md` (what was decided, who, why), `system-access.md` (what Claude may change in each outside system, and who approves), `reviews/` (weekly reviews) |
 | `kit/.claude/settings.json` + `hooks/` | The automatic steps, below |
 | `kit/.claude/hooks/check.mjs` | Checks the whole setup and ends with READY, WORKING with gaps, or NOT READY. `--live` confirms the context reaches a real Claude Code session; `--evals` runs each task skill's saved test cases; `--quick` skips the slow parts |
 | `kit/.claude/install.mjs` | The installer and upgrader. Preview first; never overwrites the client's content |
@@ -80,6 +80,7 @@ client-foundation-kit/
 | Before an action | `guard.mjs` | Blocks saving secrets and deleting files |
 | Before a connected-app action | `system-guard.mjs` | Reads pass; a change is blocked, asked or allowed per `system-access.md`. Unknown actions ask |
 | After a read | `injection-watch.mjs` | Flags instruction-like text inside what Claude read (files, web pages, connected apps) |
+| After a connected-app change | `action-log.mjs` | Records the change in `4-trust/actions.md` (app, action, record, result; never content), so a resumed session does not repeat it |
 | Session end | `session-end.mjs` | Writes the files the session changed, and who changed them, into the change log |
 
 `node .claude/hooks/test.mjs` tests every hook on a fixed sample, independent of the client's own terms.

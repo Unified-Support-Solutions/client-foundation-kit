@@ -2,14 +2,14 @@
 
 **Bottom line:** four harness fixes, then a local "dream" that reads the client's own session transcripts while nobody is working and writes improvement proposals for the weekly review. Nothing changes the foundation without a person's approval. Phases are ordered by risk: the gap that can cause a repeated write to a client's CRM comes first.
 
-**Decisions needed before Phase 3** (Phases 1 and 2 do not wait on them):
-1. Where dream proposals live: **local only** (`.claude/state/dreams/`, never committed; recommended, because they quote transcripts) or in the repo (`_inbox/dreams/`, visible to the team, but transcript quotes reach GitHub).
-2. Scheduling default: **off, opt-in per client** (recommended) or on at install.
-3. Model for the dream: **Sonnet** (cheaper; recommended to start) or the client's default model.
+**Decisions (Ryan, 2026-11-28):**
+1. Dream proposals live **in the repo**, in `_inbox/dreams/<date>.md`, visible to the team. Consequence: redaction is the only barrier between client conversations and GitHub, so the Phase 3 fixture test must include personal data (names, emails, phone numbers, record numbers) and fail on any leak. Quotes are kept short.
+2. Dreaming is **on at install**: the installer's `--apply` sets up the schedule (the preview shows it first). `dream.mjs --unschedule` turns it off.
+3. The dream runs on **the client's default model**.
 
 ---
 
-## Phase 1. Close the risk gaps
+## Phase 1. Close the risk gaps (**done**, 2026-11-28: live resume test one write; not-found test passed)
 
 ### 1.1 Record outside-system actions (checkpointing)
 **Problem:** the change log lists local files only. After an interruption, Claude cannot tell whether a CRM update already happened, so it can repeat it.
@@ -34,7 +34,7 @@
 
 **Ready when:** the eval passes, and a planted wrong item fails (calibration).
 
-## Phase 2. Clear stopping points and working notes
+## Phase 2. Clear stopping points and working notes (**done**, 2026-11-28: check warns and clears; briefing shows work in progress)
 
 ### 2.1 "Done when" and "stop and ask when" in task skills (agent loop)
 **Build**
@@ -70,13 +70,13 @@ Modelled on Anthropic's Managed Agents dreams (the input is never modified, the 
   - **duplicates and contradictions:** two definitions of one term, a rule that conflicts with another;
   - **stale entries:** a term people now use differently from how it is written; a file the sessions show is out of date;
   - **new insights:** corrections that recur ("no, active means…"), steps people keep adding by hand, terms used often but missing from the ontology.
-- Writes **proposals only**: one file per run, each proposal with the change, the reason, a short redacted quote of the transcript line, how often it recurred, and the owner who must approve it. It never edits the foundation.
+- Writes **proposals only** to `_inbox/dreams/<date>.md`: one file per run, each proposal with the change, the reason, a short redacted quote of the transcript line, how often it recurred, and the owner who must approve it. It never edits the foundation.
 - Takes a focus, like the Managed Agents `instructions` field: for example "definitions and repeated corrections; ignore one-off debugging".
-- Runs with tools limited to reading, plus writing only into the dreams folder (`--allowedTools "Read Glob Grep Write(.claude/state/dreams/**)"`; to be verified in the build). The guard hooks still apply.
+- Runs with tools limited to reading, plus writing only into the dreams folder (`--allowedTools "Read Glob Grep Write(_inbox/dreams/**)"`; to be verified in the build). The guard hooks still apply.
 
 ### 3.3 Running it (`dream.mjs`)
 - `node .claude/hooks/dream.mjs` runs one dream now: extract, then `claude -p` with the dream skill, the chosen model and the limited tools.
-- `node .claude/hooks/dream.mjs --schedule` prints the schedule entry for this computer (launchd on macOS, Task Scheduler on Windows, cron on Linux) and installs it only after the user confirms. `--unschedule` removes it.
+- The installer sets up the nightly schedule at install (launchd on macOS, Task Scheduler on Windows, cron on Linux); the preview lists it before `--apply`. `node .claude/hooks/dream.mjs --unschedule` removes it, `--schedule` puts it back.
 - Each run adds one change-log line: date, sessions read, proposals written. Never the content.
 
 ### 3.4 Into the loop
@@ -97,7 +97,7 @@ Modelled on Anthropic's Managed Agents dreams (the input is never modified, the 
 ## Risks
 | Risk | Mitigation |
 |---|---|
-| Transcripts contain client or patient data | Extract only typed text, redact, keep dream output local by default, never commit it, and never send it anywhere but the model the client already uses |
+| Transcripts contain client or patient data, and proposals are committed | Extract only typed text; strict redaction tested against seeded personal data; short quotes; the model is the one the client already uses |
 | The dream proposes noise | Proposals need a recurrence count and a quote; the weekly review is the filter; the fixture test checks that one-offs are left out |
 | Running cost | Skip when nothing is new; caps on sessions and characters; Sonnet by default; cost shown per run |
 | The action log misses an action | It uses the same classifier as the system guard, which already asks on anything it cannot classify; the resume test is the answer key |

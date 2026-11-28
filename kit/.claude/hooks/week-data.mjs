@@ -43,6 +43,7 @@ const out = {
   results_this_period: results.filter((r) => r[0] >= iso(from)).map((r) => ({ date: r[0], task: r[1], before: r[2], after: r[3], keep: r[4] })),
   results_by_task_all_time: byTask,
   decisions_this_period: rows('4-trust/decisions.md').filter(inWeek),
+  outside_system_actions_this_period: rows('4-trust/actions.md').filter(inWeek),
   terms: { total: terms.length, to_confirm: terms.filter((t) => (t.status || '').toLowerCase() !== 'confirmed' && (t.status || '').toLowerCase() !== 'retired').map((t) => `${t.term} (owner: ${t.owner || 'none'})`), stale_confirmed: stale },
   task_candidates: rd('3-intelligence/task-candidates.md').split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*(Task|---)/.test(l)),
   inbox,

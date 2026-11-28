@@ -10,6 +10,7 @@ This layer says why the work can be trusted. It is usually the emptiest layer. I
 | Observability | What was done, by whom, and why? | `change-log.md` |
 | Results | Did the work get better? | `results.md` |
 | Decisions | What did we decide, who decided, and why? | `decisions.md` |
+| Actions | What did Claude change in outside systems? (written automatically) | `actions.md` |
 | Weekly reviews | What did the week teach, and what changed because of it? | `reviews/` |
 | System access | What may Claude change in each outside system, and who approves? | `system-access.md` |
 

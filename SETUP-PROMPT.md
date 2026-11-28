@@ -50,7 +50,7 @@ From my answers in Step 3, make:
 - `3-intelligence/people/`: one short file per person the task depends on
 - `2-customer-value-model/ontology.md`: the words from Step 3, question 3. Replace the three example terms. Keep the labels exactly. Set every status to `to-confirm`. Set `source: interview` and leave `checked` blank.
 - `4-trust/system-access.md`: one row for each system the task uses. Set `Write` to `ask` with me as the approver, unless I say `no`. Never start at `yes`.
-- `3-intelligence/skills/<task-name>/SKILL.md`: the task as a skill. Start with the header (`name`, and a `description` that begins "Use when"). Then list the inputs, the steps, and the checks a person runs before the result is used.
+- `3-intelligence/skills/<task-name>/SKILL.md`: the task as a skill. Start with the header (`name`, and a `description` that begins "Use when"). Then add the sections `## Inputs`, `## Steps`, `## Checks before the result is used`, `## Done when` and `## Stop and ask when`, from my answers.
 Write only what I told you. Mark anything you do not know as `[TO CONFIRM]`. Do not fill the other layers yet. Start each file you write with `owner:` and `checked:` lines; use today's date for `checked` only where I confirmed the content.
 
 **Step 7. Run the task once, for real.**

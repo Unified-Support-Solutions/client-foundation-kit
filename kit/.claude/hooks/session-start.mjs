@@ -21,11 +21,21 @@ function reviewLine() {
   return last ? `Weekly review due: the last one was ${last} (${age} days ago). Offer the weekly-review skill once the user's task is done.` : 'No weekly review yet. Once a task has run, offer the weekly-review skill at the end of the week.';
 }
 
+function workingLine() {
+  try {
+    const p = path.join(ROOT, '.claude/state/working.md');
+    const st = fs.statSync(p); const txt = fs.readFileSync(p, 'utf8').trim();
+    if (!txt || Date.now() - st.mtimeMs > 2 * 864e5) return '';
+    return `Work in progress (.claude/state/working.md):\n${txt.split('\n').slice(0, 6).join('\n').slice(0, 400)}\nAsk the user whether to continue it.`;
+  } catch { return ''; }
+}
+
 const log = changeLogTail(5);
 const skills = skillsIndex();
 const terms = loadOntology();
 const parts = [
   'FOUNDATION ORIENTATION',
+  workingLine(),
   log.length ? `Last changes (4-trust/change-log.md):\n${log.join('\n')}` : 'No changes logged yet.',
   (() => { const tc = terms.filter((t) => !['confirmed', 'retired'].includes((t.status || '').toLowerCase())).length; const all = toConfirmCount(); return `Still to confirm: ${tc} term(s) in the ontology, plus ${Math.max(all - tc, 0)} other [TO CONFIRM] note(s) across the files. Do not treat them as fact.`; })(),
   resultsLine(),

@@ -2,7 +2,7 @@
 // Reads 4-trust/system-access.md. Reads pass. A change is denied, asked, or allowed per the table.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, readStdin } from './lib.mjs';
+import { ROOT, readStdin, isConnectorWrite } from './lib.mjs';
 
 const { tool_name = '' } = readStdin();
 const m = tool_name.match(/^mcp__(.+?)__(.+)$/);
@@ -10,12 +10,7 @@ if (!m) process.exit(0);
 const server = m[1].toLowerCase();
 const tool = m[2].toLowerCase();
 
-const WRITE = /(^|_)(create|update|delete|remove|send|post|reply|forward|write|set|add|edit|patch|upload|submit|merge|archive|trash|move|manage|batch|import|publish|schedule|invite|share|void|apply|mark|label|react|comment|connect)(_|$)/;
-const READ = /(^|_)(get|list|search|read|query|fetch|find|describe|lookup|view|show|check|count|export|download|status|whoami|who_am_i|render|preview|validate|analy[sz]e|summari[sz]e|suggest|discover|resolve|guide|guidance|ask)(_|$)/;
-// A tool that starts with a read verb is a read. A write verb anywhere is a change.
-// A tool with neither is treated as a change: unknown actions ask, they never pass silently.
-const startsRead = /^(get|list|search|read|query|fetch|find|describe|lookup|view|show|check|count|download|render|preview|validate|analy[sz]e|summari[sz]e|suggest|discover|resolve|ask)(_|$)/.test(tool);
-const isWrite = startsRead ? false : WRITE.test(tool) || !READ.test(tool);
+const isWrite = isConnectorWrite(tool);
 if (!isWrite) process.exit(0);
 
 let rows = [];

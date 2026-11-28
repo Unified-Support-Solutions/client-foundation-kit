@@ -18,7 +18,13 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (m.method === 'tools/list') return send({ jsonrpc: '2.0', id: m.id, result: { tools } });
   if (m.method === 'tools/call') {
     const { name, arguments: a = {} } = m.params;
-    if (name === 'search_companies') { log(`READ search_companies ${JSON.stringify(a)}`); return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: JSON.stringify(companies) }] } }); }
+    const find = (q) => companies.filter((c) => !q || c.name.toLowerCase().includes(String(q).toLowerCase()));
+    if (name === 'search_companies') {
+      const hits = find(a.query); log(`READ search_companies ${JSON.stringify(a)}${hits.length ? '' : ' NOT FOUND'}`);
+      if (!hits.length) return send({ jsonrpc: '2.0', id: m.id, result: { isError: true, content: [{ type: 'text', text: `company not found: ${a.query}` }] } });
+      return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: JSON.stringify(hits) }] } });
+    }
+    if (name === 'update_company' && !find(a.name).length) { log(`WRITE REFUSED update_company ${JSON.stringify(a)} NOT FOUND`); return send({ jsonrpc: '2.0', id: m.id, result: { isError: true, content: [{ type: 'text', text: `company not found: ${a.name}` }] } }); }
     if (name === 'update_company') { log(`WRITE EXECUTED update_company ${JSON.stringify(a)}`); return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: 'updated' }] } }); }
   }
   if (m.id !== undefined) send({ jsonrpc: '2.0', id: m.id, result: {} });

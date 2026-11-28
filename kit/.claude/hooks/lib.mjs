@@ -191,3 +191,13 @@ export function scoreEval(output, expected) {
   for (const x of expected.flag) results.push({ kind: 'must flag', item: x, pass: text.includes(x.toLowerCase()) });
   return { results, passed: results.every((r) => r.pass), human: expected.human };
 }
+
+// One rule for "does this connected-app action change something?", shared by the system guard and the action log.
+// A tool that starts with a read verb is a read. A write verb anywhere is a change. Neither: treated as a change.
+export function isConnectorWrite(tool) {
+  const t = String(tool).toLowerCase();
+  const WRITE = /(^|_)(create|update|delete|remove|send|post|reply|forward|write|set|add|edit|patch|upload|submit|merge|archive|trash|move|manage|batch|import|publish|schedule|invite|share|void|apply|mark|label|react|comment|connect)(_|$)/;
+  const READ = /(^|_)(get|list|search|read|query|fetch|find|describe|lookup|view|show|check|count|export|download|status|whoami|who_am_i|render|preview|validate|analy[sz]e|summari[sz]e|suggest|discover|resolve|guide|guidance|ask)(_|$)/;
+  const startsRead = /^(get|list|search|read|query|fetch|find|describe|lookup|view|show|check|count|download|render|preview|validate|analy[sz]e|summari[sz]e|suggest|discover|resolve|ask)(_|$)/.test(t);
+  return startsRead ? false : WRITE.test(t) || !READ.test(t);
+}

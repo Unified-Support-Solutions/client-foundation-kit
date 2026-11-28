@@ -94,6 +94,11 @@ for (const s of taskSkills) {
     else { say('PASS', `eval ${s}/${c} ready (written by ${e.writtenBy})`); evalCases.push({ s, c, inp, e }); }
   }
 }
+for (const s of taskSkills) {
+  const md = rd(`3-intelligence/skills/${s}/SKILL.md`) || '';
+  const missing = ['Done when', 'Stop and ask when'].filter((h) => !new RegExp(`^##\\s+${h}`, 'mi').test(md));
+  missing.length ? say('WARN', `skill ${s} has no "${missing.join('" or "')}" section: Claude needs to know when to stop`) : say('PASS', `skill ${s} says when it is done and when to stop`);
+}
 
 console.log('\nTRUST');
 const tableRows = (f, head) => (rd(f) || '').split('\n').filter((l) => /^\|/.test(l) && !new RegExp(`^\\|\\s*(${head}|---)`).test(l));
@@ -104,6 +109,7 @@ else {
   const open = sys.filter((l) => /\|\s*yes\s*\|[^|]*\|[^|]*\|\s*$/i.test(l) || /\|\s*[^|]*\|\s*[^|]*\|\s*[^|]*\|\s*yes\s*\|/i.test(l));
   if (open.length && !tableRows('4-trust/decisions.md', 'Date').length) say('WARN', 'a system allows writes without asking, but no decision is recorded in 4-trust/decisions.md');
 }
+rd('4-trust/actions.md') ? say('PASS', 'actions log exists (4-trust/actions.md)') : say('WARN', '4-trust/actions.md is missing: changes in outside systems are not being recorded');
 rd('4-trust/decisions.md') ? say('PASS', `decisions record exists (${tableRows('4-trust/decisions.md', 'Date').length} decision(s))`) : say('FAIL', '4-trust/decisions.md is missing');
 
 console.log('\nFRESHNESS (context rot)');
@@ -152,7 +158,7 @@ say(conf ? 'PASS' : 'WARN', `${conf} of ${terms.length} terms confirmed by their
 console.log('\nHOOKS');
 let settings = {};
 try { settings = JSON.parse(rd('.claude/settings.json')); say('PASS', '.claude/settings.json is valid'); } catch { say('FAIL', '.claude/settings.json is missing or not valid JSON'); }
-for (const [ev, file] of [['SessionStart', 'session-start.mjs'], ['UserPromptSubmit', 'prompt-meaning.mjs'], ['SubagentStart', 'subagent-start.mjs'], ['PreToolUse', 'guard.mjs'], ['PreToolUse', 'system-guard.mjs'], ['PostToolUse', 'injection-watch.mjs'], ['SessionEnd', 'session-end.mjs']]) {
+for (const [ev, file] of [['SessionStart', 'session-start.mjs'], ['UserPromptSubmit', 'prompt-meaning.mjs'], ['SubagentStart', 'subagent-start.mjs'], ['PreToolUse', 'guard.mjs'], ['PreToolUse', 'system-guard.mjs'], ['PostToolUse', 'injection-watch.mjs'], ['PostToolUse', 'action-log.mjs'], ['SessionEnd', 'session-end.mjs']]) {
   const wired = JSON.stringify(settings.hooks?.[ev] || []).includes(file);
   const exists = fs.existsSync(path.join(dir, file));
   wired && exists ? say('PASS', `${ev} -> ${file}`) : say('FAIL', `${ev} -> ${file} ${exists ? 'is not registered in settings.json' : 'file is missing'}`);

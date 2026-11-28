@@ -17,7 +17,17 @@ description: Use when you need to prepare the weekly pipeline report.
 ---
 ```
 
-Claude reads `description` to decide when to use the skill. Write it as "Use when …". The steps go below the header.
+Claude reads `description` to decide when to use the skill. Write it as "Use when …". Below the header, every task skill has these sections:
+
+```
+## Inputs
+## Steps
+## Checks before the result is used
+## Done when
+What the finished result looks like, so Claude knows when to stop.
+## Stop and ask when
+Missing or unclear data, an action that failed twice, anything that needs an approver.
+```
 
 Your own task skills live here and reach Claude through this folder's plugin (`.claude-plugin/`). The shared skills (use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system) come from the **foundation** plugin in the kit repo and update on their own. Install both plugins once on your Claude account; then the skills work in Chat, Cowork and Claude Code.
 

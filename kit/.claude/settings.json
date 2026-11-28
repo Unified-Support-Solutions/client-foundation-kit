@@ -69,6 +69,15 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/injection-watch.mjs\""
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/action-log.mjs\""
+          }
+        ]
       }
     ]
   }
