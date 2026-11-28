@@ -1,0 +1,137 @@
+// Install the five-layer foundation into a folder without overwriting anything.
+//
+//   node .claude/install.mjs <target-folder>           preview: shows what would happen, changes nothing
+//   node .claude/install.mjs <target-folder> --apply   install
+//   node <new kit>/.claude/install.mjs <client-folder> --upgrade [--apply]
+//        upgrade an installed foundation: replaces only the kit's own tools (hooks, check, tests,
+//        installer, KIT_VERSION), adds new hooks to settings, adds missing template files, and
+//        lists new CLAUDE.md rules for a person to add. The client's content is never changed.
+//
+// Rules:
+// - A file that already exists in the target is kept. The foundation's copy is skipped.
+// - .claude/settings.json: the foundation's hooks are added; existing hooks and settings stay.
+// - .gitignore: missing lines are added at the end; existing lines stay.
+// - CLAUDE.md: if one exists, the foundation's version is saved as FOUNDATION.md and the
+//   existing CLAUDE.md gets one line, "@FOUNDATION.md", which makes Claude Code load it.
+// - .claude-plugin/: if the target already has plugin files, they are kept; merge by hand.
+// Nothing is ever deleted.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const apply = args.includes('--apply');
+const upgrade = args.includes('--upgrade');
+const TOOL = (rel) => rel.startsWith(path.join('.claude', 'hooks') + path.sep) || rel === path.join('.claude', 'install.mjs') || rel === path.join('.claude', 'KIT_VERSION');
+const targetArg = args.find((a) => !a.startsWith('--'));
+if (!targetArg) {
+  console.log('Usage: node .claude/install.mjs <target-folder> [--apply]');
+  process.exit(1);
+}
+const dst = path.resolve(targetArg);
+if (dst === src) { console.log('The target is the foundation itself. Nothing to install.'); process.exit(0); }
+if (dst.startsWith(src + path.sep)) { console.log('The target is inside the foundation. Choose a folder outside it.'); process.exit(1); }
+
+const SKIP = (rel) => rel === '.git' || rel.startsWith('.git' + path.sep) || rel.startsWith(path.join('.claude', 'state')) ||
+  rel.includes('node_modules') || rel === 'CLAUDE.local.md' || rel === '.DS_Store';
+const files = [];
+const walk = (d) => {
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name);
+    const rel = path.relative(src, p);
+    if (SKIP(rel)) continue;
+    e.isDirectory() ? walk(p) : files.push(rel);
+  }
+};
+walk(src);
+
+const plan = { add: [], update: [], keep: [], merge: [], conflict: [] };
+const actions = [];
+const exists = (rel) => fs.existsSync(path.join(dst, rel));
+const read = (base, rel) => fs.readFileSync(path.join(base, rel), 'utf8');
+const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(dst, rel)), { recursive: true }); fs.writeFileSync(path.join(dst, rel), text); };
+const copy = (rel) => { fs.mkdirSync(path.dirname(path.join(dst, rel)), { recursive: true }); fs.copyFileSync(path.join(src, rel), path.join(dst, rel)); };
+
+for (const rel of files) {
+  if (upgrade && TOOL(rel) && exists(rel) && read(src, rel) !== read(dst, rel)) { plan.update.push(rel); actions.push(() => copy(rel)); continue; }
+  if (upgrade && rel === 'CLAUDE.md') {
+    const shared = exists('FOUNDATION.md') ? 'FOUNDATION.md' : exists('CLAUDE.md') ? 'CLAUDE.md' : null;
+    if (!shared) { plan.conflict.push('CLAUDE.md: none found in the client folder. Install instead of upgrading.'); continue; }
+    const have = read(dst, shared);
+    const rules = read(src, rel).split(/\r?\n/).filter((l) => /^\d+\.\s/.test(l));
+    const missing = rules.filter((l) => !have.includes(l.replace(/^\d+\.\s*/, '').slice(0, 50)));
+    if (missing.length) plan.conflict.push(`${shared}: ${missing.length} rule(s) in this kit version are not in your file. Add them by hand (renumber as needed):\n      ${missing.join('\n      ')}`);
+    else plan.keep.push(`${shared} (has every rule in this kit version)`);
+    continue;
+  }
+  if (!exists(rel)) {
+    if (rel === 'CLAUDE.md' || rel === path.join('.claude', 'settings.json') || rel === '.gitignore') { plan.add.push(rel); actions.push(() => copy(rel)); continue; }
+    plan.add.push(rel); actions.push(() => copy(rel)); continue;
+  }
+  if (read(src, rel) === read(dst, rel)) { plan.keep.push(`${rel} (already the same)`); continue; }
+
+  if (rel === path.join('.claude', 'settings.json')) {
+    let theirs;
+    try { theirs = JSON.parse(read(dst, rel)); } catch { plan.conflict.push(`${rel}: not valid JSON, left alone. Add the hooks from the foundation by hand.`); continue; }
+    const ours = JSON.parse(read(src, rel));
+    const added = [];
+    theirs.hooks = theirs.hooks || {};
+    for (const [ev, groups] of Object.entries(ours.hooks || {})) {
+      theirs.hooks[ev] = theirs.hooks[ev] || [];
+      for (const g of groups) {
+        const cmds = (g.hooks || []).map((h) => h.command);
+        const present = theirs.hooks[ev].some((tg) => (tg.hooks || []).some((h) => cmds.includes(h.command)));
+        if (!present) { theirs.hooks[ev].push(g); added.push(`${ev}${g.matcher ? ` (${g.matcher})` : ''}`); }
+      }
+    }
+    if (added.length) { plan.merge.push(`${rel}: add hooks ${added.join(', ')}; existing settings stay`); actions.push(() => write(rel, JSON.stringify(theirs, null, 2) + '\n')); }
+    else plan.keep.push(`${rel} (foundation hooks already present)`);
+    continue;
+  }
+
+  if (rel === '.gitignore') {
+    const theirs = read(dst, rel);
+    const have = new Set(theirs.split(/\r?\n/).map((l) => l.trim()));
+    const missing = read(src, rel).split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#') && !have.has(l.trim()));
+    if (missing.length) { plan.merge.push(`.gitignore: add ${missing.length} line(s): ${missing.join(' ')}`); actions.push(() => write(rel, theirs.replace(/\s*$/, '\n') + '\n# Five-layer foundation\n' + missing.join('\n') + '\n')); }
+    else plan.keep.push('.gitignore (foundation lines already present)');
+    continue;
+  }
+
+  if (rel === 'CLAUDE.md') {
+    const theirs = read(dst, rel);
+    if (exists('FOUNDATION.md') && read(dst, 'FOUNDATION.md') !== read(src, rel)) { plan.conflict.push('CLAUDE.md: the target already has a different FOUNDATION.md. Both left alone; merge by hand.'); continue; }
+    if (!exists('FOUNDATION.md')) { plan.add.push('FOUNDATION.md (the foundation\'s CLAUDE.md, under a new name)'); actions.push(() => write('FOUNDATION.md', read(src, rel))); }
+    if (/^@FOUNDATION\.md\s*$/m.test(theirs)) plan.keep.push('CLAUDE.md (already links FOUNDATION.md)');
+    else { plan.merge.push('CLAUDE.md: keep your file, add one line at the end: @FOUNDATION.md'); actions.push(() => write(rel, theirs.replace(/\s*$/, '\n') + '\n@FOUNDATION.md\n')); }
+    continue;
+  }
+
+  if (upgrade && rel.startsWith('.claude-plugin' + path.sep)) { plan.keep.push(`${rel} (the client's own plugin; kept)`); continue; }
+  if (rel.startsWith('.claude-plugin' + path.sep)) { plan.conflict.push(`${rel}: the target already has its own plugin file. Kept; merge the foundation's skills path by hand.`); continue; }
+
+  plan.keep.push(`${rel} (yours is kept; the foundation's copy is skipped)`);
+}
+
+if (upgrade) {
+  const moved = ['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system']
+    .filter((n) => exists(path.join('3-intelligence', 'skills', n)));
+  if (moved.length) plan.conflict.push(`3-intelligence/skills/: ${moved.join(', ')} now come from the shared foundation plugin. Install the plugin, then remove these old copies yourself (nothing is deleted by the installer).`);
+}
+const show = (title, list) => { if (list.length) { console.log(`\n${title} (${list.length})`); list.forEach((l) => console.log(`  ${l}`)); } };
+const ver = (rel) => { try { return fs.readFileSync(path.join(rel, '.claude', 'KIT_VERSION'), 'utf8').trim(); } catch { return 'unknown'; } };
+console.log(`${apply ? (upgrade ? 'UPGRADE' : 'INSTALL') : 'PREVIEW'}${upgrade ? ` ${ver(dst)} -> ${ver(src)}` : ''}: five-layer foundation -> ${dst}`);
+show('UPDATE (kit tools replaced with this version)', plan.update);
+show('ADD (new files)', plan.add);
+show('MERGE (your file stays, foundation lines added)', plan.merge);
+show('KEEP (nothing changes)', plan.keep);
+show('NEEDS YOU (left alone)', plan.conflict);
+
+if (!apply) {
+  console.log(`\nNothing was changed. Run again with --apply to ${upgrade ? 'upgrade' : 'install'}.`);
+  process.exit(0);
+}
+for (const a of actions) a();
+console.log(upgrade ? `\nUpgraded. Only the kit's own tools were replaced; your content was not changed, and nothing was deleted.` : `\nInstalled. Nothing was overwritten or deleted.`);
+console.log(`Next: open Claude Code inside ${dst} (not a folder above it), then run: node .claude/hooks/check.mjs`);

@@ -1,0 +1,6 @@
+{
+  "name": "foundation",
+  "description": "The five-layer client foundation's shared skills: rules for working in the foundation, the tour, finding the next task, adding business pieces, and connecting systems. Updated from the kit repo for every client.",
+  "version": "0.1.0",
+  "author": { "name": "Unified Support Solutions" }
+}

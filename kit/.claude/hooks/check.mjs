@@ -1,0 +1,229 @@
+// Foundation check: is this client's setup complete and working?
+// Run: node .claude/hooks/check.mjs          (structure, content, hooks)
+//      node .claude/hooks/check.mjs --live   (also opens a real Claude Code session; costs one short call)
+//      node .claude/hooks/check.mjs --evals  (runs each task skill on its saved examples; one call per case)
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(dir, '../..');
+process.env.CLAUDE_PROJECT_DIR = root;
+const { loadOntology, lintOntology, parseExpected, scoreEval } = await import('./lib.mjs');
+const rd = (p) => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return null; } };
+const counts = { PASS: 0, WARN: 0, FAIL: 0 };
+const say = (lvl, msg) => { counts[lvl]++; console.log(`${lvl.padEnd(4)}  ${msg}`); };
+
+console.log('STRUCTURE');
+const layers = ['1-data-identity-context', '2-customer-value-model', '3-intelligence', '4-trust', '5-interface'];
+for (const l of layers) {
+  if (!fs.existsSync(path.join(root, l))) say('FAIL', `${l}/ is missing`);
+  else if (!rd(`${l}/README.md`)) say('WARN', `${l}/README.md is missing`);
+  else say('PASS', `${l}/ with README`);
+}
+const stray = !fs.existsSync(path.join(root, 'FOUNDATION.md')) && fs.readdirSync(root).filter((f) => !f.startsWith('.') && !layers.includes(f) && !['_inbox', 'CLAUDE.md', 'CLAUDE.local.md', 'CLAUDE.local.example.md', 'README.md', 'node_modules'].includes(f));
+stray === false ? say('PASS', 'existing project: its own files are left where they are') : stray.length ? say('WARN', `files outside a layer: ${stray.join(', ')} (move them or put them in _inbox/)`) : say('PASS', 'nothing outside the layers');
+
+console.log('\nPERSONALISED');
+const importMode = /^@FOUNDATION\.md\s*$/m.test(rd('CLAUDE.md') || '') && !!rd('FOUNDATION.md');
+if (importMode) console.log('NOTE  Installed into an existing project: the foundation rules are in FOUNDATION.md, loaded by @FOUNDATION.md in CLAUDE.md.');
+const claude = importMode ? rd('FOUNDATION.md') : rd('CLAUDE.md');
+if (!claude) say('FAIL', 'CLAUDE.md is missing');
+else {
+  const blanks = claude.match(/\{\{[A-Z_]+\}\}/g) || [];
+  blanks.length ? say('FAIL', `${importMode ? 'FOUNDATION.md' : 'CLAUDE.md'} still has blanks: ${[...new Set(blanks)].join(' ')}. Run the setup prompt.`) : say('PASS', `${importMode ? 'FOUNDATION.md' : 'CLAUDE.md'} filled in`);
+}
+const local = rd('CLAUDE.local.md');
+if (!local) say('WARN', 'no CLAUDE.local.md on this computer: copy CLAUDE.local.example.md and fill in who you are');
+else (local.match(/\{\{[A-Z_]+\}\}/g) || []).length ? say('WARN', 'CLAUDE.local.md still has blanks') : say('PASS', 'CLAUDE.local.md filled in (this computer only)');
+/(^|\n)CLAUDE\.local\.md/.test(rd('.gitignore') || '') ? say('PASS', '.gitignore keeps CLAUDE.local.md private') : say('FAIL', '.gitignore does not keep CLAUDE.local.md private');
+const logRows = (rd('4-trust/change-log.md') || '').split('\n').filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l));
+logRows.length ? say('PASS', `change log has ${logRows.length} dated entr${logRows.length === 1 ? 'y' : 'ies'}`) : say('WARN', 'change log has no dated entries yet');
+rd('1-data-identity-context/systems.md') ? say('PASS', 'systems list exists') : say('WARN', '1-data-identity-context/systems.md not started');
+let people = [];
+try { people = fs.readdirSync(path.join(root, '3-intelligence/people')).filter((f) => f.endsWith('.md')); } catch {}
+people.length ? say('PASS', `${people.length} people in 3-intelligence/people/`) : say('WARN', 'no people in 3-intelligence/people/ yet');
+
+console.log('\nRESULTS (does the work get better?)');
+const rows = (rd('4-trust/results.md') || '').split('\n').filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+if (!rd('4-trust/results.md')) say('FAIL', '4-trust/results.md is missing');
+else if (!rows.length) say('WARN', 'no baseline yet: pick one recurring task and record how it is done today');
+else {
+  const tasks = [...new Set(rows.map((r) => r[1]))];
+  say('PASS', `${tasks.length} task(s) with a baseline: ${tasks.join(', ')}`);
+  const measured = rows.filter((r) => r[3]);
+  measured.length ? say('PASS', `${measured.length} run(s) measured against the baseline`) : say('WARN', 'baseline recorded, but no run measured yet: run the task through its skill and fill in After');
+  const open = rows.filter((r) => r[3] && !r[4]);
+  if (open.length) say('WARN', `${open.length} run(s) with no keep / change / drop decision`);
+  const lastDate = rows.map((r) => r[0]).sort().pop();
+  if (Date.now() - Date.parse(lastDate) > 30 * 864e5) say('WARN', `no result logged since ${lastDate}: is the skill still in use?`);
+}
+const cand = (rd('3-intelligence/task-candidates.md') || '').split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*(Task|---)/.test(l));
+if (!rd('3-intelligence/task-candidates.md')) say('FAIL', '3-intelligence/task-candidates.md is missing');
+else if (!cand.length) say('WARN', 'no task candidates yet: run the find-next-task skill');
+else {
+  const chosen = cand.filter((l) => /\|\s*(chosen|in use)\s*\|\s*$/i.test(l)).length;
+  const open = cand.filter((l) => /\|\s*candidate\s*\|\s*$/i.test(l)).length;
+  say(chosen ? 'PASS' : 'WARN', `${cand.length} task candidate(s), ${chosen} chosen or in use${chosen ? '' : ': choose one'}`);
+  if (!open) say('WARN', 'no candidate left for the next task: run find-next-task again');
+}
+let taskSkills = [];
+try { taskSkills = fs.readdirSync(path.join(root, '3-intelligence/skills'), { withFileTypes: true }).filter((e) => e.isDirectory() && !['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system'].includes(e.name)).map((e) => e.name); } catch {}
+taskSkills.length ? say('PASS', `${taskSkills.length} task skill(s): ${taskSkills.join(', ')}`) : say('WARN', 'no task skill yet: turn the first task into 3-intelligence/skills/<task>/SKILL.md');
+const evalCases = [];
+for (const s of taskSkills) {
+  const ed = path.join(root, '3-intelligence/skills', s, 'evals');
+  let cases = [];
+  try { cases = fs.readdirSync(ed, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch {}
+  if (!cases.length) { say('WARN', `skill ${s} has no evals: save one real input and its owner's checklist in 3-intelligence/skills/${s}/evals/<case>/`); continue; }
+  for (const c of cases) {
+    const inp = rd(`3-intelligence/skills/${s}/evals/${c}/input.md`);
+    const exp = rd(`3-intelligence/skills/${s}/evals/${c}/expected.md`);
+    if (!inp || !exp) { say('FAIL', `eval ${s}/${c} needs both input.md and expected.md`); continue; }
+    const e = parseExpected(exp);
+    if (!e.writtenBy) say('FAIL', `eval ${s}/${c}: expected.md has no "written by:" line. The task owner writes it, not Claude.`);
+    else if (!(e.include.length + e.exclude.length + e.flag.length)) say('FAIL', `eval ${s}/${c}: expected.md has nothing to score`);
+    else { say('PASS', `eval ${s}/${c} ready (written by ${e.writtenBy})`); evalCases.push({ s, c, inp, e }); }
+  }
+}
+
+console.log('\nTRUST');
+const tableRows = (f, head) => (rd(f) || '').split('\n').filter((l) => /^\|/.test(l) && !new RegExp(`^\\|\\s*(${head}|---)`).test(l));
+if (!rd('4-trust/system-access.md')) say('FAIL', '4-trust/system-access.md is missing');
+else {
+  const sys = tableRows('4-trust/system-access.md', 'System');
+  sys.length ? say('PASS', `${sys.length} system(s) with access rules`) : say('WARN', 'no systems in 4-trust/system-access.md: list each connected app, starting at Write: no or ask');
+  const open = sys.filter((l) => /\|\s*yes\s*\|[^|]*\|[^|]*\|\s*$/i.test(l) || /\|\s*[^|]*\|\s*[^|]*\|\s*[^|]*\|\s*yes\s*\|/i.test(l));
+  if (open.length && !tableRows('4-trust/decisions.md', 'Date').length) say('WARN', 'a system allows writes without asking, but no decision is recorded in 4-trust/decisions.md');
+}
+rd('4-trust/decisions.md') ? say('PASS', `decisions record exists (${tableRows('4-trust/decisions.md', 'Date').length} decision(s))`) : say('FAIL', '4-trust/decisions.md is missing');
+
+console.log('\nFRESHNESS (context rot)');
+const KIT_SKILLS = ['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system'];
+const LOGS = ['README.md', 'ontology.md', 'change-log.md', 'results.md', 'decisions.md', 'system-access.md', 'task-candidates.md'];
+const knowledge = [];
+const walkK = (d) => {
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name); const rel = path.relative(root, p);
+    if (e.isDirectory()) { if (e.name === 'evals' || e.name === 'examples' || KIT_SKILLS.includes(e.name)) continue; walkK(p); }
+    else if (e.name.endsWith('.md') && !LOGS.includes(e.name)) knowledge.push(rel);
+  }
+};
+for (const l of layers) { try { walkK(path.join(root, l)); } catch {} }
+const noDate = [], old = [];
+for (const f of knowledge) {
+  const m = (rd(f) || '').match(/^checked:\s*(\d{4}-\d{2}-\d{2})/m);
+  if (!m) noDate.push(f); else if (Date.now() - Date.parse(m[1]) > 90 * 864e5) old.push(`${f} (${m[1]})`);
+}
+const few = (a) => a.slice(0, 5).join(', ') + (a.length > 5 ? ` and ${a.length - 5} more` : '');
+if (!knowledge.length) say('PASS', 'no written knowledge files yet');
+else {
+  noDate.length ? say('WARN', `${noDate.length} knowledge file(s) with no "checked:" date: ${few(noDate)}`) : say('PASS', `all ${knowledge.length} knowledge file(s) have a checked date`);
+  if (old.length) say('WARN', `${old.length} knowledge file(s) not checked in 90 days: ${few(old)}. Ask each owner to confirm or update.`);
+}
+const SIZE = { shared: 12000, local: 4000 };
+const sharedFile = importMode ? 'FOUNDATION.md' : 'CLAUDE.md';
+const sharedLen = (rd(sharedFile) || '').length, localLen = (rd('CLAUDE.local.md') || '').length;
+sharedLen > SIZE.shared ? say('WARN', `${sharedFile} is ${sharedLen} characters (limit ${SIZE.shared}). It loads in every session: move detail into the layer files and keep the rules short.`) : say('PASS', `${sharedFile} size ${sharedLen} of ${SIZE.shared} characters`);
+if (localLen > SIZE.local) say('WARN', `CLAUDE.local.md is ${localLen} characters (limit ${SIZE.local}). Keep it to who you are, your priorities and how you like to work.`);
+
+console.log('\nONTOLOGY');
+const terms = loadOntology();
+const { errors, warnings } = lintOntology();
+errors.forEach((e) => say('FAIL', e));
+warnings.forEach((w) => say('WARN', w));
+const examples = terms.filter((t) => /kit example/i.test(t.source || ''));
+examples.length ? say('WARN', `${examples.length} kit example term(s) still in place: replace them with your own`) : say('PASS', 'example terms replaced');
+const conf = terms.filter((t) => (t.status || '').toLowerCase() === 'confirmed').length;
+terms.length < 3 ? say('WARN', `only ${terms.length} term(s); add the words your first task uses`) : say('PASS', `${terms.length} terms`);
+const today = Date.now();
+const stale = terms.filter((t) => (t.status || '').toLowerCase() === 'confirmed' && (!/^\d{4}-\d{2}-\d{2}$/.test(t.checked || '') || today - Date.parse(t.checked) > 90 * 864e5));
+stale.length ? say('WARN', `${stale.length} confirmed term(s) not checked in 90 days or with no checked date: ${stale.map((t) => t.term).join(', ')}`) : say('PASS', 'no stale confirmed terms');
+say(conf ? 'PASS' : 'WARN', `${conf} of ${terms.length} terms confirmed by their owner`);
+
+console.log('\nHOOKS');
+let settings = {};
+try { settings = JSON.parse(rd('.claude/settings.json')); say('PASS', '.claude/settings.json is valid'); } catch { say('FAIL', '.claude/settings.json is missing or not valid JSON'); }
+for (const [ev, file] of [['SessionStart', 'session-start.mjs'], ['UserPromptSubmit', 'prompt-meaning.mjs'], ['SubagentStart', 'subagent-start.mjs'], ['PreToolUse', 'guard.mjs'], ['PreToolUse', 'system-guard.mjs'], ['PostToolUse', 'injection-watch.mjs'], ['SessionEnd', 'session-end.mjs']]) {
+  const wired = JSON.stringify(settings.hooks?.[ev] || []).includes(file);
+  const exists = fs.existsSync(path.join(dir, file));
+  wired && exists ? say('PASS', `${ev} -> ${file}`) : say('FAIL', `${ev} -> ${file} ${exists ? 'is not registered in settings.json' : 'file is missing'}`);
+}
+const t = spawnSync('node', [path.join(dir, 'test.mjs')], { encoding: 'utf8' });
+t.status === 0 ? say('PASS', 'hook tests: all pass') : say('FAIL', `hook tests failed:\n${t.stdout.split('\n').filter((l) => l.startsWith('FAIL')).join('\n')}`);
+
+console.log('\nSURFACES (skills reach Chat, Cowork and Code through the plugin)');
+let plugin = null;
+try { plugin = JSON.parse(rd('.claude-plugin/plugin.json')); } catch {}
+if (!plugin) say('FAIL', '.claude-plugin/plugin.json is missing or not valid JSON');
+else {
+  plugin.name === 'client-foundation' ? say('WARN', 'plugin is still named "client-foundation": rename it to <company>-foundation in plugin.json and marketplace.json') : say('PASS', `plugin "${plugin.name}"`);
+  JSON.stringify(plugin).includes('"hooks"') ? say('FAIL', 'plugin.json declares hooks: they would run twice in Claude Code. Keep hooks in .claude/settings.json only.') : say('PASS', 'plugin carries skills only (no double hooks)');
+}
+let skillDirs = [];
+try { skillDirs = fs.readdirSync(path.join(root, '3-intelligence/skills'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name); } catch {}
+for (const n of skillDirs) {
+  const md = rd(`3-intelligence/skills/${n}/SKILL.md`);
+  if (!md) say('FAIL', `skill ${n}/ has no SKILL.md`);
+  else if (!/^---\r?\n[\s\S]*?description:\s*\S[\s\S]*?\r?\n---/.test(md)) say('FAIL', `skill ${n}: SKILL.md needs a header on line 1 with a description`);
+  else say('PASS', `skill ${n}`);
+}
+const pl = spawnSync('claude', ['plugin', 'list', '--json'], { encoding: 'utf8', timeout: 60000 });
+let shared = null;
+try { shared = JSON.parse(pl.stdout).find((p) => /^foundation@/.test(p.id)); } catch {}
+if (pl.error) say('WARN', 'could not list plugins (Claude Code not on PATH)');
+else if (!shared) say('WARN', 'the shared "foundation" plugin is not installed in Claude Code: add the kit repo as a marketplace and install it (setup Step 10). If you installed it on claude.ai, it arrives at the next session start.');
+else say(shared.enabled ? 'PASS' : 'WARN', `shared foundation plugin ${shared.version}${shared.enabled ? '' : ' is installed but disabled'}`);
+const v = spawnSync('claude', ['plugin', 'validate', '.'], { cwd: root, encoding: 'utf8', timeout: 60000 });
+if (v.error) say('WARN', 'could not run "claude plugin validate" (Claude Code not on PATH)');
+else v.status === 0 ? say('PASS', 'claude plugin validate passed') : say('FAIL', `claude plugin validate failed:\n${(v.stdout + v.stderr).split('\n').filter((l) => /✘|error/i.test(l)).join('\n')}`);
+console.log('NOTE  Kit version: ' + ((rd('.claude/KIT_VERSION') || 'unknown').trim()) + '. Upgrade with: node <kit repo>/kit/.claude/install.mjs <this folder> --upgrade');
+console.log('NOTE  Hooks (meaning, guard, change log) run in Claude Code. In Cowork, project hooks are not documented; do not rely on them. In Chat, hooks never run: the use-the-foundation skill carries the rules there.');
+console.log('NOTE  Chat reads ontology.md only if it is attached or the claude.ai Project syncs this repo from GitHub (manual "Sync now").');
+
+console.log('\nSAFETY');
+/(^|\n)\.env/.test(rd('.gitignore') || '') ? say('PASS', '.gitignore blocks .env files') : say('FAIL', '.gitignore does not block .env files');
+const secrets = [];
+const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+  if (e.name === 'node_modules' || e.name === '.git') continue;
+  const p = path.join(d, e.name);
+  if (e.isDirectory()) walk(p);
+  else if (/^\.env(\.|$)|\.pem$|\.key$|credentials.*\.json$/i.test(e.name)) secrets.push(path.relative(root, p));
+} };
+walk(root);
+secrets.length ? say('FAIL', `possible secrets in the folder: ${secrets.join(', ')}`) : say('PASS', 'no secret files found');
+
+if (process.argv.includes('--evals')) {
+  console.log('\nEVALS (one model call per case; nothing is changed or sent)');
+  if (!evalCases.length) say('WARN', 'no eval cases to run');
+  for (const { s, c, inp, e } of evalCases) {
+    const prompt = `Use the ${s} skill on the input below. This is a test: do not change any file or any outside system, and do not read live data. Reply with the finished result only.\n\n--- INPUT ---\n${inp}`;
+    const r = spawnSync('claude', ['-p', prompt, '--setting-sources', 'project,local', '--plugin-dir', root, '--strict-mcp-config', '--disallowedTools', 'Write Edit MultiEdit Bash NotebookEdit WebFetch'], { cwd: root, encoding: 'utf8', timeout: 300000, input: '' });
+    if (r.error) { say('FAIL', `eval ${s}/${c}: could not start claude: ${r.error.message}`); continue; }
+    const sc = scoreEval(r.stdout, e);
+    sc.passed ? say('PASS', `eval ${s}/${c}: all ${sc.results.length} checks pass`) : say('FAIL', `eval ${s}/${c}: ${sc.results.filter((x) => !x.pass).map((x) => `${x.kind} "${x.item}"`).join('; ')}`);
+    if (sc.human.length) console.log(`NOTE  eval ${s}/${c}: a person checks: ${sc.human.join('; ')}`);
+    try { fs.mkdirSync(path.join(root, '.claude/state'), { recursive: true }); fs.writeFileSync(path.join(root, '.claude/state', `eval-${s}-${c}.md`), r.stdout); } catch {}
+  }
+  console.log('NOTE  Last answers are saved in .claude/state/eval-*.md for a person to read.');
+}
+
+if (process.argv.includes('--live')) {
+  console.log('\nLIVE (real Claude Code session)');
+  const probe = terms[0]?.keys?.[1] || terms[0]?.keys?.[0];
+  if (!probe) say('WARN', 'no ontology term to probe with');
+  else {
+    const r = spawnSync('claude', ['-p', `Without using tools, quote any lines in your context that start with "FOUNDATION ORIENTATION" or "MEANING", then quote the line in your context that starts with "# CLAUDE.md:", or say NO CLAUDE.MD. Prompt word: ${probe}`, '--setting-sources', 'project,local'], { cwd: root, encoding: 'utf8', timeout: 180000, input: '' });
+    if (r.error) say('FAIL', `could not start claude: ${r.error.message}`);
+    else {
+      /FOUNDATION ORIENTATION/.test(r.stdout) ? say('PASS', 'SessionStart context reached Claude') : say('FAIL', 'SessionStart context did not reach Claude');
+      /MEANING/.test(r.stdout) ? say('PASS', `meaning for "${probe}" reached Claude`) : say('FAIL', `meaning for "${probe}" did not reach Claude`);
+      /CLAUDE\.md: .*foundation/i.test(r.stdout) ? say('PASS', 'the foundation rules (CLAUDE.md) reached Claude') : say('FAIL', 'CLAUDE.md did not reach Claude. Claude Code does not read it in some temporary folders: move the foundation to a normal folder.');
+    }
+  }
+}
+
+console.log(`\n${counts.PASS} pass, ${counts.WARN} warn, ${counts.FAIL} fail`);
+console.log(counts.FAIL ? 'NOT READY: fix the FAIL lines first.' : counts.WARN ? 'WORKING, with gaps: the WARN lines are next.' : 'READY.');
+process.exit(counts.FAIL ? 1 : 0);

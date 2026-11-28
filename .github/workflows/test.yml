@@ -1,0 +1,24 @@
+name: test
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Hook tests
+        run: node kit/.claude/hooks/test.mjs
+      - name: Install Claude Code (for plugin validation only; no login needed)
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Validate the shared plugin and marketplace
+        run: claude plugin validate .
+      - name: Validate the shared plugin's skills
+        run: claude plugin validate plugin
+      - name: Validate the client plugin template
+        run: claude plugin validate kit
+      - name: Versions agree
+        run: |
+          v=$(cat kit/.claude/KIT_VERSION)
+          p=$(node -p "require('./plugin/.claude-plugin/plugin.json').version")
+          [ "$v" = "$p" ] || { echo "KIT_VERSION $v != plugin version $p"; exit 1; }

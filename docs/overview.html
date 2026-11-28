@@ -1,0 +1,321 @@
+<title>Five-Layer Foundation</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; the five layers drawn as a bottom-up stack; one session timeline. */
+:root {
+  --bg: #ffffff;
+  --surface: #f5f7fb;
+  --line: #e2e7f0;
+  --fg: #18202e;
+  --muted: #586378;
+  --accent: #1b4db0;
+  --accent-soft: #e8eefb;
+  --warm: #d9600b;
+  --warm-soft: #fdf0e6;
+  --ok: #1f7a4d;
+  --ok-soft: #e6f4ec;
+  --no: #8a94a6;
+  --display: "Poppins", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141d; --surface: #171e2a; --line: #273143; --fg: #e8ecf3; --muted: #9aa6ba;
+    --accent: #7ea2ee; --accent-soft: #1c2a47; --warm: #f29a58; --warm-soft: #33241a;
+    --ok: #6ccb98; --ok-soft: #17302a; --no: #6c778a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141d; --surface: #171e2a; --line: #273143; --fg: #e8ecf3; --muted: #9aa6ba;
+  --accent: #7ea2ee; --accent-soft: #1c2a47; --warm: #f29a58; --warm-soft: #33241a;
+  --ok: #6ccb98; --ok-soft: #17302a; --no: #6c778a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body);
+  font-size: 16.5px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 56px 72px; display: grid; gap: 64px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.2; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 1.5rem; font-weight: 600; }
+h3 { font-size: 1.05rem; font-weight: 600; }
+p { margin: 0; }
+section { display: grid; gap: 20px; }
+.eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 1.15rem; color: var(--muted); max-width: 62ch; }
+.muted { color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0.05em 0.35em; }
+
+/* hero */
+.hero { display: grid; gap: 18px; }
+.contrast { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+.contrast > div { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 6px; min-width: 0; }
+.contrast .b { border-color: var(--accent); background: var(--accent-soft); }
+.contrast .tag { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.contrast .b .tag { color: var(--accent); }
+
+/* steps */
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+.steps li:last-child { border-bottom: 1px solid var(--line); }
+.steps li::before { content: counter(s); font-family: var(--display); font-weight: 600; color: var(--accent); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); font-size: 0.9rem; }
+.steps li > div { display: grid; gap: 2px; min-width: 0; }
+.steps .key { border-left: 3px solid var(--warm); padding-left: 12px; margin-left: -15px; }
+
+/* stack */
+.stack { display: grid; gap: 6px; }
+.layer { display: grid; grid-template-columns: 54px 1fr; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+.layer .n { background: var(--surface); display: grid; place-items: center; font-family: var(--mono); font-weight: 500; color: var(--accent); border-right: 1px solid var(--line); }
+.layer .c { padding: 12px 16px; display: grid; gap: 3px; min-width: 0; }
+.layer .c .f { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); overflow-wrap: anywhere; }
+.layer.trust { border-color: var(--warm); }
+.layer.trust .n { background: var(--warm-soft); color: var(--warm); border-right-color: var(--warm); }
+.stack-note { font-size: 0.9rem; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.stack-note::before { content: "↑"; color: var(--accent); font-weight: 600; }
+
+/* ontology */
+.term { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 16px 18px; font-family: var(--mono); font-size: 0.84rem; line-height: 1.7; overflow-x: auto; }
+.term .h { font-weight: 500; color: var(--fg); }
+.term .k { color: var(--accent); }
+.term .flag { color: var(--warm); }
+
+/* session timeline */
+.timeline { display: grid; gap: 0; }
+.ev { display: grid; grid-template-columns: 150px 1fr; gap: 18px; padding: 14px 0; border-top: 1px solid var(--line); }
+.ev:last-child { border-bottom: 1px solid var(--line); }
+.ev .when { font-family: var(--mono); font-size: 0.78rem; color: var(--accent); padding-top: 3px; }
+.ev .what { display: grid; gap: 4px; min-width: 0; }
+.example { margin-top: 6px; border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 0.92rem; display: grid; gap: 4px; }
+.example .you { font-weight: 500; }
+
+/* surfaces */
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 0.93rem; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--display); font-weight: 500; font-size: 0.85rem; background: var(--surface); }
+.y { color: var(--ok); font-weight: 600; }
+.n0 { color: var(--no); }
+.p { color: var(--warm); }
+
+/* results */
+.results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.results > div { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: grid; gap: 4px; min-width: 0; }
+.results .lab { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.results .ex { font-size: 0.8rem; color: var(--muted); }
+
+ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 8px; }
+.foot { font-size: 0.88rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 20px; }
+
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .contrast, .results { grid-template-columns: 1fr; }
+  .ev { grid-template-columns: 1fr; gap: 4px; }
+  .wrap { padding-block: 36px 56px; gap: 52px; }
+}
+</style>
+
+<div class="wrap">
+
+  <header class="hero">
+    <div class="eyebrow">Five-Layer Foundation · Setup guide</div>
+    <h1>Start with one task. Make it measurably better. Build from there.</h1>
+    <p class="lede">You can ask Claude a question today and get a useful answer. Work you do again and again needs more: the context of your business, clear checks, and a way to see if the result improved. One setup prompt builds that, starting from one real task.</p>
+    <div class="contrast">
+      <div>
+        <span class="tag">A new chat</span>
+        <p>"Write the weekly update for this client." The draft reads well. Claude does not know what was agreed, what is late, or what your team means by "active".</p>
+      </div>
+      <div class="b">
+        <span class="tag">With the foundation</span>
+        <p>Claude knows the scope, your terms and who approves. It separates fact from guess, flags what is missing, and you record whether it saved time.</p>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <div class="eyebrow">What the prompt does</div>
+    <h2>The setup, in the order it runs</h2>
+    <p class="muted">You unzip the folder, open Claude Code inside it and paste the prompt. Claude stops after each step and shows you what it did. It deletes nothing.</p>
+    <p class="muted">Already have a project? An installer adds the foundation to it without replacing anything: your rules, settings and files stay, and the foundation's are added beside them. Your own Claude settings on your computer are never changed. Always open Claude Code inside the foundation folder. From a folder above it, the automatic checks do not run, and Claude tells you so.</p>
+    <ol class="steps">
+      <li><div><h3>Interview you</h3><p>Your role, your priorities for the next 90 days, and any files you want to bring in.</p></div></li>
+      <li><div class="key"><h3>Find your first task</h3><p>Claude walks through your last two weeks with you, lists the tasks you name, scores each one, and recommends where to start. You choose.</p></div></li>
+      <li><div class="key"><h3>Record how the task is done today</h3><p>How often, how long, how many corrections, and what is usually missing. This is the baseline. Estimates are fine and are marked as estimates.</p></div></li>
+      <li><div><h3>Build only what that task needs</h3><p>The systems and people it depends on, the three to five words someone new could get wrong, and the task itself as a reusable skill. The other layers wait.</p></div></li>
+      <li><div class="key"><h3>Run the task once, for real</h3><p>On this week's real instance. You check the result. Claude records the time, the corrections and what was missing, then asks: keep, change or drop?</p></div></li>
+      <li><div><h3>Sort your existing files and check for secrets</h3><p>A proposed home for each file, moved only with your approval. A search for passwords, keys and personal data that must not be in the folder.</p></div></li>
+      <li><div><h3>Connect your other Claude apps</h3><p>The folder becomes a private plugin on your Claude account, so its skills work in Chat and Cowork too.</p></div></li>
+      <li><div><h3>Run a health check</h3><p>A one-page report: before and after, what is built, what still needs your confirmation, and the next task to take on.</p></div></li>
+    </ol>
+  </section>
+
+  <section>
+    <div class="eyebrow">Choosing the task</div>
+    <h2>You do not need to know where to start</h2>
+    <p class="muted">Most people cannot name their best task on the spot. Claude does not ask "what do you want AI to do?". It asks about your real week, one question at a time:</p>
+    <ul class="plain">
+      <li>What did you produce, send, prepare or check last week?</li>
+      <li>What do people ask you for again and again?</li>
+      <li>What do you copy from one system into another, or correct most often?</li>
+      <li>What do only you know how to do, and what waits when you are away?</li>
+    </ul>
+    <p class="muted">If you get stuck, Claude shows example tasks for your role. If you allow it, Claude can also look at your calendar and sent mail for work that repeats. It reads nothing without your approval.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Each task is scored on</th><th>Low (1)</th><th>High (3)</th></tr></thead>
+        <tbody>
+          <tr><td>How often</td><td>Monthly or less</td><td>Daily or several times a week</td></tr>
+          <tr><td>Time per run</td><td>Under 15 minutes</td><td>Over an hour</td></tr>
+          <tr><td>Easy to check</td><td>Hard to tell if it is right</td><td>A person can check it quickly</td></tr>
+          <tr><td>Information Claude can reach</td><td>Mostly in people's heads</td><td>Mostly in files or systems</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">A good first task scores high, has a low or medium cost if wrong, and has a person who can check it. Payments, contracts and mass emails to customers wait until later. Every candidate is saved, so the next task is already on the list. Each time a task settles, Claude helps you choose the next one.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">What it builds</div>
+    <h2>Five layers, each one supporting the layer above it</h2>
+    <p class="muted">Every business has these five layers. Usually they live in inboxes, spreadsheets and people's heads. The foundation gives each one a home Claude can read. Read the stack from the bottom up.</p>
+    <div class="stack" role="list">
+      <div class="layer" role="listitem"><div class="n">5</div><div class="c"><h3>Interface</h3><p>Every place people meet the work: dashboards, reports, Slack, the website, email.</p><span class="f">5-interface/</span></div></div>
+      <div class="layer trust" role="listitem"><div class="n">4</div><div class="c"><h3>Trust</h3><p>Why the work can be trusted: what Claude may change in each outside system and who approves, what was decided and why, a record of what changed, and whether each task got better.</p><span class="f">4-trust/ · system-access.md · decisions.md · change-log.md · results.md</span></div></div>
+      <div class="layer" role="listitem"><div class="n">3</div><div class="c"><h3>Intelligence</h3><p>Who has the knowledge: the people your work depends on, and the skills Claude uses for repeated tasks.</p><span class="f">3-intelligence/ · people/ · skills/</span></div></div>
+      <div class="layer" role="listitem"><div class="n">2</div><div class="c"><h3>Customer Value Model</h3><p>What your data means: customer types, account structure, and the definitions every team shares.</p><span class="f">2-customer-value-model/ · ontology.md</span></div></div>
+      <div class="layer" role="listitem"><div class="n">1</div><div class="c"><h3>Data, Identity, Context</h3><p>The foundation: your systems, who is who, your brand and voice, and the background a new person needs.</p><span class="f">1-data-identity-context/ · systems.md</span></div></div>
+    </div>
+    <p class="stack-note">Layer 4 is usually the emptiest, and it decides whether you can hand Claude real work.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">The ontology</div>
+    <h2>Your words, with one meaning each</h2>
+    <p class="muted">People type "live accounts", not "Active customer". The ontology maps the words your team uses to one definition, where it lives in your systems, and who to ask. A term stays <em>to confirm</em> until its owner approves it, and Claude treats it as a question, not a fact.</p>
+    <div class="term" aria-label="Example ontology entry">
+      <div class="h">## Active customer</div>
+      <div><span class="k">- says:</span> active account, live customer, paying customer</div>
+      <div><span class="k">- means:</span> A company with a contract in force and an invoice in the last 90 days.</div>
+      <div><span class="k">- not:</span> Churned customer. In contract but no invoice in 90 days is not active.</div>
+      <div><span class="k">- lives in:</span> Billing · Contract · end date in the future; CRM · Company · lifecycle stage</div>
+      <div><span class="k">- owner:</span> the RevOps lead</div>
+      <div><span class="k">- status:</span> <span class="flag">to-confirm</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Every session</div>
+    <h2>What happens without you asking</h2>
+    <p class="muted">In Claude Code, small automatic steps run at fixed moments. They keep context short and relevant instead of loading every document.</p>
+    <div class="timeline">
+      <div class="ev"><div class="when">Session starts</div><div class="what"><h3>A short briefing</h3><p>The latest changes, the latest results, how many items still need confirmation, and the skills available.</p></div></div>
+      <div class="ev"><div class="when">You type a request</div><div class="what"><h3>Your words get their meaning</h3><p>Claude receives the definitions of the terms in your request, and only those.</p>
+        <div class="example"><span class="you">You: "How many live customers churned last quarter?"</span><span>Claude receives the definitions of Active customer and Churned customer. Both are still to confirm, so Claude asks their owner before it counts.</span></div></div></div>
+      <div class="ev"><div class="when">Before an action</div><div class="what"><h3>A safety check</h3><p>Claude cannot save passwords or keys into the folder, and cannot delete files. Before it changes anything in a connected app, such as your CRM or email, it checks your access rules. Reading is allowed. A change is blocked, or waits for the approver, until you decide the work is reliable enough to allow it.</p></div></div>
+      <div class="ev"><div class="when">Session ends</div><div class="what"><h3>A record of what changed</h3><p>The files the session changed are added to the change log, so anyone can see what was done and when.</p></div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Measuring it</div>
+    <h2>Does the work get better?</h2>
+    <p class="muted">Each run of a task adds a row to <code>4-trust/results.md</code>. The first row is the baseline.</p>
+    <div class="results">
+      <div><span class="lab">Before</span><p>Time each run, corrections, what was missing.</p><span class="ex">Example: 90 min (est.), 3 corrections</span></div>
+      <div><span class="lab">After</span><p>The same measures, including your check.</p><span class="ex">Example: 35 min, 1 correction</span></div>
+      <div><span class="lab">Keep?</span><p>Keep, change or drop, with the reason.</p><span class="ex">Example: keep, nothing missing</span></div>
+    </div>
+    <p class="muted">The example figures show the format only. They are not a promise. If keeping the context up to date takes longer than the time a skill saves, make the skill simpler or drop it.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">See it for yourself</div>
+    <h2>The tour</h2>
+    <p class="muted">After setup, ask Claude for the foundation tour. It takes you through five short parts, and you see each safeguard work on your own computer.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Part</th><th>What you see</th><th>What you do</th></tr></thead>
+        <tbody>
+          <tr><td>The folders</td><td>Your own files in the five layers</td><td>Name one thing from your business for each layer</td></tr>
+          <tr><td>The commands</td><td>What Claude has loaded (<code>/memory</code>), what runs automatically (<code>/hooks</code>), connected apps (<code>/mcp</code>), your skills (<code>/skills</code>)</td><td>Type each command and read the result</td></tr>
+          <tr><td>Proof</td><td>A password file blocked, a delete blocked, a CRM change stopped to ask you</td><td>Try to break a rule, and watch it hold</td></tr>
+          <tr><td>Your business</td><td>A menu of what else the foundation can hold</td><td>Choose the next piece for your next task</td></tr>
+          <tr><td>Live data</td><td>How connected apps and the folder work together</td><td>Connect one system and read from it safely</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Your business</div>
+    <h2>Add what the next task needs</h2>
+    <p class="muted">The foundation can hold your brand and voice, design files, ideal customer, messaging, why you win and lose, competitors, playbooks, approved claims, templates and case studies. Add a piece when a task needs it, not all at once.</p>
+    <div class="contrast">
+      <div>
+        <span class="tag">Point to it</span>
+        <p>Facts that change and already live in a system: clients won and lost, deals, numbers, design files. The folder says where they live and what each field means. It does not copy them, because a copy is out of date the next day.</p>
+      </div>
+      <div class="b">
+        <span class="tag">Write it down</span>
+        <p>What lives in people's heads: why you win and lose, who your ideal customer is, how you sound, what you may claim. This is the part no connected app can give Claude.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Connected apps</div>
+    <h2>Why you need the folder when Claude can connect to your tools</h2>
+    <p class="muted">Claude can connect to your CRM, email, calendar and drive. These connections are often called MCP. They work together with the foundation.</p>
+    <div class="results">
+      <div><span class="lab">The connected app</span><p>What is true right now: the deals, the emails, the numbers.</p></div>
+      <div><span class="lab">The foundation</span><p>What it means, what the rules are, and what you learned.</p></div>
+      <div><span class="lab">Together</span><p>Claude reads today's facts with your definitions, and changes only what your access rules allow.</p></div>
+    </div>
+    <p class="muted">Without the foundation, Claude can read every CRM record and still count "active customers" its own way. Without connected apps, the foundation goes out of date. Each new connection starts read-only, with changes waiting for your approval.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Where it works</div>
+    <h2>Chat, Cowork and Claude Code</h2>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Part of the foundation</th><th>Chat</th><th>Cowork</th><th>Claude Code</th></tr></thead>
+        <tbody>
+          <tr><td>Skills, including the rules for working here</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+          <tr><td>Your ontology and files</td><td class="p">If attached, or synced from GitHub</td><td class="y">When the folder is connected</td><td class="y">Yes</td></tr>
+          <tr><td>Automatic steps (briefing, meaning, safety check, change log)</td><td class="n0">No</td><td class="p">Not confirmed</td><td class="y">Yes</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">Claude Code is where the foundation is strongest. In Chat, the rules arrive as a skill that asks Claude to follow them. Nothing enforces them there.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">After setup</div>
+    <h2>What you do next</h2>
+    <ul class="plain">
+      <li>Run the same task through its skill the next two or three times it comes up, and record each result.</li>
+      <li>Confirm each term with its owner. A confirmed term is checked again every 90 days.</li>
+      <li>Pick the next task from your saved list, or ask Claude to find one. Each task fills more of the layers.</li>
+      <li>Run the health check on each check-in: <code>node .claude/hooks/check.mjs</code>. It ends with <span class="mono">READY</span>, <span class="mono">WORKING, with gaps</span> or <span class="mono">NOT READY</span>, and says what to do next.</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="eyebrow">For a team</div>
+    <h2>One foundation, several people</h2>
+    <p class="muted">The shared file holds the company, the team, the rules and the definitions, and everyone uses the same one. Each person also keeps a short private file with their role, their priorities and how they like to work. It stays on their computer. The change log records who made each change.</p>
+  </section>
+
+  <p class="foot">The folder is yours: plain files in your own private repository, with no software to buy. Everything Claude builds is written in plain English so your team can read and change it.</p>
+
+</div>

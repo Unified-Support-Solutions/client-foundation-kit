@@ -1,0 +1,18 @@
+# Layer 4: Trust
+
+This layer says why the work can be trusted. It is usually the emptiest layer. It has four parts.
+
+| Part | Question it answers | Example file |
+|---|---|---|
+| Governance | Who can do what, and who approves? | `who-approves.md` |
+| Safety | What must never happen? | `never-do.md` |
+| Quality | How is work checked before it acts? | `checks.md` |
+| Observability | What was done, by whom, and why? | `change-log.md` |
+| Results | Did the work get better? | `results.md` |
+| Decisions | What did we decide, who decided, and why? | `decisions.md` |
+| System access | What may Claude change in each outside system, and who approves? | `system-access.md` |
+
+**Examples**
+- Only the RevOps lead can change a deal stage definition.
+- Never send email to a full customer list without a test send first.
+- Every new report is checked against last month's numbers before it is shared.
