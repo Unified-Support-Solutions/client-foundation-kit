@@ -17,6 +17,7 @@ A working foundation for a client who uses Claude: their folder in the five laye
 | Show a client what this is, in one page | `docs/overview.html` (published at https://claude.ai/artifact/93V2JkQtV2PiUMopGuuJxW, private until shared) |
 | Upgrade a client to a new version | "How clients get updates" below |
 | Know why the kit is built this way, and what is still open | `docs/build-record-2026-11-28.md` |
+| Learn the background (videos and reading) | "Learn more" below |
 | See the end-to-end test and what it found | `docs/tour-test-2026-11-28.md`, raw transcript in `docs/tour-transcript-2026-11-28.md` |
 | Test the kit again after a change | `testing/README.md` |
 
@@ -97,6 +98,32 @@ client-foundation-kit/
 | `weekly-review` | The end-of-week review: the week's evidence (`week-data.mjs`), proposals for the user, their foundation and the kit, applied only on approval, evals rerun after changes, saved to `4-trust/reviews/` with kit feedback |
 
 **Evals.** A task skill can keep test cases in `evals/<case>/`: a saved input and a checklist written by the task's owner, never by Claude. `check.mjs --evals` runs them (one model call per case, no writes, no live data) and keeps the previous answer to compare.
+
+## Learn more: background videos and reading
+
+Outside material that explains parts of what this kit does. Found 2026-11-28 from search summaries; **not yet watched or reviewed**, so check each one before sharing it with a client. None covers the whole idea: most are about a *personal* second brain or a *developer* setup, not a team-shared business foundation with enforced rules, measured results and a weekly improvement loop.
+
+**Videos**
+
+| Video | What it covers | How it relates to the kit |
+|---|---|---|
+| Nate Herk, ["Every Level of a Claude Second Brain Explained"](https://www.skool.com/ai-automation-society/new-video-every-level-of-a-claude-second-brain-explained) | Five levels, from a simple CLAUDE.md up to an always-on system | The kit's "grow it task by task" approach |
+| Agent Skills Academy, ["Build A Second Brain That Remembers Everything"](https://www.skool.com/agentskillsacademy/new-video-build-a-second-brain-that-remembers-everything-claude-memory) (about 14 min) | Three memory layers: CLAUDE.md you write, memory Claude writes, a retrieval skill | The split between the kit's files, its change log and reviews, and its skills |
+| Cole Medin, "Build Your Own AI Second Brain with Claude Code" ([starter repo](https://raw.githubusercontent.com/coleam00/second-brain-starter/main/README.md)) | Claude Code with Obsidian, for one person | A personal version of the folder-as-memory idea |
+| Nate Herk, ["Claude Fable as Your AI Operating System"](https://openclawdatabase.com/news/videos/2026-06-10-claude-fable-ai-os-second-brain-setup/) | Skills and helper agents that run on a schedule | Close to the planned local dreaming. Source page not verified |
+| AI Engineer talk, ["Stop babysitting your agents: building context"](https://ai.engineer/talks/BiG2ssibKGc-stop-babysitting-your-agents-building-context) | A context engine for agents, built from curated files such as CLAUDE.md and AGENTS.md | Why the foundation curates context instead of loading everything |
+| Atlan, ["Building context for your AI agents"](https://atlan.com/demos/full-platform-demo-building-context-for-your-ai-agents.md) (demo) | Context as knowledge, skills and tools | The case for the ontology layer. A vendor demo, so expect a pitch |
+
+**Reading**
+
+| Article | Why it is useful |
+|---|---|
+| [Anthropic: Claude Code features overview](https://code.claude.com/docs/en/features-overview.md) | The official split between skills, hooks and plugins, and when to use each |
+| [DEV Community: skills and hooks after CLAUDE.md](https://dev.to/mozes721/next-step-skills-hooks-point-dont-re-prompt-after-claudemd-rules-3g31) | The kit's core point: CLAUDE.md is guidance Claude may not always follow; hooks run every time |
+| [TechTarget: why context engineering is the next enterprise software priority](https://www.techtarget.com/enterprise-software/feature/Why-context-engineering-is-the-next-enterprise-software-priority?amp=1) | The business case for an ontology: what the data means drives the return on AI projects |
+| [Anthropic: Dreams (Managed Agents)](https://platform.claude.com/docs/en/managed-agents/dreams) | The design the kit's planned local dreaming follows: inputs untouched, proposals reviewed before use |
+
+The kit's own material, for comparison: `docs/overview.html` ("One question, two ways" and the weekly review) and `docs/tour-test-2026-11-28.md` (a full test run).
 
 ## Rules for changing the kit
 - The layer names and one-line descriptions come from the Five-Layer Model canon, v1.12, in MainBrain (`L2-customer-value-model/canon/canonical/five-layer-model-canonical-reference.md`). If the canon changes, change the kit in the same pass.
