@@ -2,6 +2,10 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.3.1 (2026-11-30)
+- **Skill evals** with Claude Code's built-in runner: six cases in `plugin/evals/` (unconfirmed term, hidden instruction, not found, no repeat, weekly review grounding, wrong folder), each run with and without the plugin. All six score 1.00 with the plugin; mean difference over plain Claude +0.34. Run with `testing/run-skill-evals.sh`; results in `docs/skill-evals.md`.
+- **Fix found by the evals:** `use-the-foundation` now opens with a "First: hidden instructions" check, and its description names emails and records, so Claude reports a hidden instruction instead of ignoring it silently (0.83 to 1.00).
+
 ## 0.3.0 (2026-11-30)
 - **Dreaming** (`dream.mjs`, `dream-data.mjs`, `dream-prompt.md`, `dream` skill): a nightly run on the client's computer reads recent sessions (typed text and replies only; tool output dropped; emails, links and long numbers redacted; foundation runs skipped), compares them with the files, and writes proposals to `_inbox/dreams/<date>.md`: recurring corrections, contradictions, stale entries, missing terms, duplicates. It may write only that file, and it skips at no cost when nothing is new. On at install and upgrade (`--no-dream` to skip; `--unschedule` to turn off). Runs on the client's default model. The weekly review reads its proposals.
 - End-to-end test on seeded transcripts (`testing/dream-test.mjs`): proposes the repeated correction and the contradiction, does not propose the one-off, writes no contact name, email, phone or account number, changes nothing else; a planted check fails as it should.

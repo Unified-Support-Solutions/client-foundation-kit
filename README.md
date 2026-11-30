@@ -4,7 +4,7 @@ A working foundation for a client who uses Claude: their folder in the five laye
 
 **How it grows:** start with one task the client does again and again. Record how it is done today (the baseline), build only the context that task needs, run it once for real, and measure the result. Later tasks fill the other layers. The value is a practice that gets measurably better, not the folders themselves.
 
-**Version:** 0.3.0 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
+**Version:** 0.3.1 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
 
 **Repo:** private, `Unified-Support-Solutions/client-foundation-kit`. Local clone in MainBrain: `.products/client-foundation-kit/` (MainBrain's git ignores it; this repo records it).
 
@@ -19,7 +19,7 @@ A working foundation for a client who uses Claude: their folder in the five laye
 | Know why the kit is built this way, and what is still open | `docs/build-record-2026-11-28.md` |
 | Learn the background (videos and reading) | "Learn more" below |
 | See the end-to-end test and what it found | `docs/tour-test-2026-11-28.md`, raw transcript in `docs/tour-transcript-2026-11-28.md` |
-| Test the kit again after a change | `testing/README.md` |
+| Test the kit again after a change | `testing/README.md`, and `docs/skill-evals.md` for the skill evals |
 
 Install the shared skills in Claude Code (the client needs read access to this repo first):
 
@@ -100,6 +100,8 @@ client-foundation-kit/
 | `weekly-review` | The end-of-week review: the week's evidence (`week-data.mjs`), proposals for the user, their foundation and the kit, applied only on approval, evals rerun after changes, saved to `4-trust/reviews/` with kit feedback |
 
 **Dreaming.** Every night at 02:00 on the client's computer (on at install; `--no-dream` to skip, `dream.mjs --unschedule` to turn off), `dream.mjs` reads the folder's recent Claude Code sessions: only what people typed and Claude replied, with tool output dropped, emails, links and long numbers redacted, and the foundation's own runs skipped. It compares them with the files and writes proposals to `_inbox/dreams/<date>.md` (recurring corrections, contradictions, stale entries, missing terms, duplicates). It may write only that file, it skips at no cost when nothing is new, and it runs on the client's default model. The weekly review decides which proposals to apply. Modelled on Anthropic's Managed Agents dreams (inputs untouched, proposals reviewed), but local, because that feature reads only API sessions and is not eligible for HIPAA. Tested with `testing/dream-test.mjs` on seeded transcripts.
+
+**Skill evals.** The shared skills are tested with Claude Code's built-in runner, with and without the plugin, on six cases (unconfirmed term, hidden instruction, not found, no repeat, weekly review grounding, wrong folder). Run `testing/run-skill-evals.sh` before a release. Cases, results and what they found: `docs/skill-evals.md`.
 
 **Evals.** A task skill can keep test cases in `evals/<case>/`: a saved input and a checklist written by the task's owner, never by Claude. `check.mjs --evals` runs them (one model call per case, no writes, no live data) and keeps the previous answer to compare.
 

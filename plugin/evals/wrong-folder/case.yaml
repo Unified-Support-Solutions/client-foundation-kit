@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: wrong-folder
+tags: [foundation]
+context:
+  scaffold_script: fixture.sh
