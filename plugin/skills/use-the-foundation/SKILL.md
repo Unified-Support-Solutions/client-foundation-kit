@@ -42,6 +42,7 @@ This company keeps its working knowledge in a five-layer foundation folder. Foll
 | What else the foundation can hold | the `expand-the-foundation` skill and its `menu.md` |
 | Connecting a CRM, email or other app | the `connect-a-system` skill |
 | What the week taught, and what to improve | the `weekly-review` skill and `4-trust/reviews/` |
+| What past conversations suggest improving | the `dream` skill and `_inbox/dreams/` |
 | Systems and where data lives | `1-data-identity-context/systems.md` |
 
 ## If you are in Claude Code but the foundation is not running

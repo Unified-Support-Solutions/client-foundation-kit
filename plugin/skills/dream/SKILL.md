@@ -1,0 +1,20 @@
+---
+name: dream
+description: Use when the user asks about dreaming, asks Claude to review recent conversations for lessons, wants to run the dream now, turn it on or off, or check when it last ran. The dream reads recent sessions while nobody is working and writes improvement proposals; it never changes the foundation.
+---
+
+# Dream
+
+The dream runs on its own every night at 02:00 on this computer (set up at install). It reads what people typed and what Claude replied in this folder's recent sessions, with emails, links and long numbers removed. It compares that with the files and writes proposals to `_inbox/dreams/<date>.md`: corrections that keep coming back, contradictions with a definition or rule, stale entries, missing terms, duplicates. It changes nothing else. The weekly review decides which proposals to apply.
+
+In Claude Code:
+- **Run it now:** `node .claude/hooks/dream.mjs`. With no new sessions it stops at once, at no cost.
+- **See what it would read, without running it:** `node .claude/hooks/dream.mjs --dry-run`.
+- **When did it last run, and is it scheduled:** `node .claude/hooks/dream.mjs --status`.
+- **Turn it off or on:** `--unschedule` / `--schedule`. Record the change in `4-trust/decisions.md`.
+
+When you show a dream file to the user, say that its proposals are suggestions from past conversations, and that nothing changes until they approve a proposal in the weekly review.
+
+The proposals file is stored in the repo and shared with the team. If a proposal contains a name, number or detail that should not be shared, tell the user and offer to remove it from the file.
+
+In Chat the dream does not run. Say so, and offer the weekly review instead.

@@ -54,7 +54,7 @@
 
 **Ready when:** a fresh session after `/clear` names the in-progress task from the briefing.
 
-## Phase 3. Local dreaming
+## Phase 3. Local dreaming (**done**, 2026-11-30: seeded test passes, calibration fails as it should; nightly job tested through launchd on the test client, 18 sessions read, 7 proposals, no personal details in the output)
 
 Modelled on Anthropic's Managed Agents dreams (the input is never modified, the output is reviewed and then adopted or thrown away, the focus is steerable), but local: the Managed Agents feature reads only API sessions, is in research preview, and is not eligible for HIPAA or zero data retention, which rules it out for healthcare clients.
 
@@ -88,7 +88,7 @@ Modelled on Anthropic's Managed Agents dreams (the input is never modified, the 
 - **Ready when:** the dream proposes the repeated correction and the contradiction, does not propose the one-off, and its output contains no email address. Then a planted check it must fail.
 - Cost is reported for the fixture run.
 
-## Phase 4. Release
+## Phase 4. Release (v0.3.0, 2026-11-30)
 - Tour and facilitator guide: the action log in Part 3, a mention of dreaming (opt-in) in Part 5 or the close.
 - `CHANGELOG.md`, `KIT_VERSION` and plugin version 0.3.0; tag `v0.3.0`; CI green.
 - Overview page: a short "while you are away" note on dreaming next to the weekly review.

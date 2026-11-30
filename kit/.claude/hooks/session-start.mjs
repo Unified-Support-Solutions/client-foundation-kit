@@ -41,7 +41,7 @@ const parts = [
   resultsLine(),
   reviewLine(),
   `Ontology: ${terms.length} terms in 2-customer-value-model/ontology.md. Matching definitions arrive with each prompt.`,
-  'Shared skills (foundation plugin): use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system, weekly-review.',
+  'Shared skills (foundation plugin): use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system, weekly-review, dream.',
   skills.length ? `Your task skills (3-intelligence/skills/; descriptions in /skills):\n${skills.join('\n')}` : 'No task skills yet.',
 ];
 emit('SessionStart', parts.filter(Boolean).join('\n\n').slice(0, 2000));

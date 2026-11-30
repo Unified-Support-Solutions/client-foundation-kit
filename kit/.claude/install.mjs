@@ -6,6 +6,8 @@
 //        upgrade an installed foundation: replaces only the kit's own tools (hooks, check, tests,
 //        installer, KIT_VERSION), adds new hooks to settings, adds missing template files, and
 //        lists new CLAUDE.md rules for a person to add. The client's content is never changed.
+//   Dreaming is turned on at install and upgrade (a nightly run at 02:00 on this computer); add
+//   --no-dream to skip it. Turn it off later with: node .claude/hooks/dream.mjs --unschedule
 //
 // Rules:
 // - A file that already exists in the target is kept. The foundation's copy is skipped.
@@ -16,6 +18,7 @@
 // - .claude-plugin/: if the target already has plugin files, they are kept; merge by hand.
 // Nothing is ever deleted.
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,6 +26,7 @@ const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const apply = args.includes('--apply');
 const upgrade = args.includes('--upgrade');
+const noDream = args.includes('--no-dream');
 const TOOL = (rel) => rel.startsWith(path.join('.claude', 'hooks') + path.sep) || rel === path.join('.claude', 'install.mjs') || rel === path.join('.claude', 'KIT_VERSION');
 const targetArg = args.find((a) => !a.startsWith('--'));
 if (!targetArg) {
@@ -115,7 +119,7 @@ for (const rel of files) {
 }
 
 if (upgrade) {
-  const moved = ['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system', 'weekly-review']
+  const moved = ['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system', 'weekly-review', 'dream']
     .filter((n) => exists(path.join('3-intelligence', 'skills', n)));
   if (moved.length) plan.conflict.push(`3-intelligence/skills/: ${moved.join(', ')} now come from the shared foundation plugin. Install the plugin, then remove these old copies yourself (nothing is deleted by the installer).`);
 }
@@ -128,10 +132,17 @@ show('MERGE (your file stays, foundation lines added)', plan.merge);
 show('KEEP (nothing changes)', plan.keep);
 show('NEEDS YOU (left alone)', plan.conflict);
 
+const dreamPlanned = !noDream && !(upgrade && fs.existsSync(path.join(dst, '.claude/state/dream-last.json')));
+show('SCHEDULE', dreamPlanned ? ['Dreaming: a nightly run at 02:00 on this computer reads recent sessions (redacted) and writes proposals to _inbox/dreams/. Turn it off any time: node .claude/hooks/dream.mjs --unschedule. Skip now with --no-dream.'] : []);
+
 if (!apply) {
   console.log(`\nNothing was changed. Run again with --apply to ${upgrade ? 'upgrade' : 'install'}.`);
   process.exit(0);
 }
 for (const a of actions) a();
+if (dreamPlanned) {
+  const s = spawnSync(process.execPath, [path.join(dst, '.claude/hooks/dream.mjs'), '--schedule'], { cwd: dst, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dst } });
+  console.log((s.stdout || s.stderr || '').trim());
+}
 console.log(upgrade ? `\nUpgraded. Only the kit's own tools were replaced; your content was not changed, and nothing was deleted.` : `\nInstalled. Nothing was overwritten or deleted.`);
 console.log(`Next: open Claude Code inside ${dst} (not a folder above it), then run: node .claude/hooks/check.mjs`);

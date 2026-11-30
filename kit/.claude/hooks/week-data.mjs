@@ -33,6 +33,8 @@ let inbox = [];
 try { inbox = fs.readdirSync(path.join(root, '_inbox')).filter((f) => f !== 'README.md'); } catch {}
 let evals = [];
 try { evals = fs.readdirSync(path.join(root, '.claude/state')).filter((f) => f.startsWith('eval-') && !f.endsWith('.previous.md')).map((f) => ({ file: f, ran: iso(fs.statSync(path.join(root, '.claude/state', f)).mtime) })); } catch {}
+let dreams = [];
+try { dreams = fs.readdirSync(path.join(root, '_inbox/dreams')).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f) && f.slice(0, 10) >= iso(from)).map((f) => `_inbox/dreams/${f}`); } catch {}
 let reviews = [];
 try { reviews = fs.readdirSync(path.join(root, '4-trust/reviews')).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort(); } catch {}
 
@@ -47,6 +49,7 @@ const out = {
   terms: { total: terms.length, to_confirm: terms.filter((t) => (t.status || '').toLowerCase() !== 'confirmed' && (t.status || '').toLowerCase() !== 'retired').map((t) => `${t.term} (owner: ${t.owner || 'none'})`), stale_confirmed: stale },
   task_candidates: rd('3-intelligence/task-candidates.md').split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*(Task|---)/.test(l)),
   inbox,
+  dream_files_this_period: dreams,
   evals_last_run: evals,
   check_warnings_and_failures: check,
 };

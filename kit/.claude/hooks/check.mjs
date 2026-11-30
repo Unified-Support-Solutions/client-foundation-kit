@@ -75,8 +75,16 @@ else {
   if (last) Date.now() - Date.parse(last) > 14 * 864e5 ? say('WARN', `no weekly review since ${last}: run the weekly-review skill`) : say('PASS', `last weekly review ${last}`);
   else if (rows.length) say('WARN', 'no weekly review yet: run the weekly-review skill at the end of the week');
 }
+{
+  const ds = spawnSync(process.execPath, [path.join(dir, 'dream.mjs'), '--status'], { encoding: 'utf8', env: process.env, timeout: 30000 });
+  let st = null; try { st = JSON.parse(ds.stdout); } catch {}
+  if (!st) say('WARN', 'could not read the dream status');
+  else if (!st.scheduled) say('WARN', 'dreaming is not scheduled on this computer: node .claude/hooks/dream.mjs --schedule (or record a decision to keep it off)');
+  else if (st.last_run && Date.now() - Date.parse(st.last_run) > 3 * 864e5) say('WARN', `dreaming is scheduled but last ran ${st.last_run.slice(0, 10)}: check .claude/state/dream.err.log`);
+  else say('PASS', `dreaming scheduled${st.last_run ? `, last run ${st.last_run.slice(0, 10)}` : ', not run yet'}`);
+}
 let taskSkills = [];
-try { taskSkills = fs.readdirSync(path.join(root, '3-intelligence/skills'), { withFileTypes: true }).filter((e) => e.isDirectory() && !['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system', 'weekly-review'].includes(e.name)).map((e) => e.name); } catch {}
+try { taskSkills = fs.readdirSync(path.join(root, '3-intelligence/skills'), { withFileTypes: true }).filter((e) => e.isDirectory() && !['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system', 'weekly-review', 'dream'].includes(e.name)).map((e) => e.name); } catch {}
 taskSkills.length ? say('PASS', `${taskSkills.length} task skill(s): ${taskSkills.join(', ')}`) : say('WARN', 'no task skill yet: turn the first task into 3-intelligence/skills/<task>/SKILL.md');
 const evalCases = [];
 for (const s of taskSkills) {
@@ -113,7 +121,7 @@ rd('4-trust/actions.md') ? say('PASS', 'actions log exists (4-trust/actions.md)'
 rd('4-trust/decisions.md') ? say('PASS', `decisions record exists (${tableRows('4-trust/decisions.md', 'Date').length} decision(s))`) : say('FAIL', '4-trust/decisions.md is missing');
 
 console.log('\nFRESHNESS (context rot)');
-const KIT_SKILLS = ['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system', 'weekly-review'];
+const KIT_SKILLS = ['use-the-foundation', 'find-next-task', 'foundation-tour', 'expand-the-foundation', 'connect-a-system', 'weekly-review', 'dream'];
 const LOGS = ['README.md', 'ontology.md', 'change-log.md', 'results.md', 'decisions.md', 'system-access.md', 'task-candidates.md'];
 const knowledge = [];
 const walkK = (d) => {

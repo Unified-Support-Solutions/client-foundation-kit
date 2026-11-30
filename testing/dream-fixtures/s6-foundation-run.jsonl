@@ -1,0 +1,2 @@
+{"type": "user", "message": {"role": "user", "content": "Use the weekly-client-update skill on the input below. This is a test: do not change any file or any outside system."}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Fabrikam update ..."}]}}

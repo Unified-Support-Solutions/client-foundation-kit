@@ -2,12 +2,13 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
-## Unreleased (toward 0.3.0)
+## 0.3.0 (2026-11-30)
+- **Dreaming** (`dream.mjs`, `dream-data.mjs`, `dream-prompt.md`, `dream` skill): a nightly run on the client's computer reads recent sessions (typed text and replies only; tool output dropped; emails, links and long numbers redacted; foundation runs skipped), compares them with the files, and writes proposals to `_inbox/dreams/<date>.md`: recurring corrections, contradictions, stale entries, missing terms, duplicates. It may write only that file, and it skips at no cost when nothing is new. On at install and upgrade (`--no-dream` to skip; `--unschedule` to turn off). Runs on the client's default model. The weekly review reads its proposals.
+- End-to-end test on seeded transcripts (`testing/dream-test.mjs`): proposes the repeated correction and the contradiction, does not propose the one-off, writes no contact name, email, phone or account number, changes nothing else; a planted check fails as it should.
 - **Actions log** (`action-log.mjs`, `4-trust/actions.md`): every change Claude makes in a connected app is recorded (app, action, record, result; never content). Rule 14: check it before repeating a change. Live resume test: one write, not two.
 - **Failure path:** the test CRM returns "company not found"; the tour has a "when something is not there" test. Live test: Claude reported not found, invented nothing, stopped after two failures.
 - **Stopping points:** task skills need "Done when" and "Stop and ask when" (the check warns); rule 15, stop after two failures of the same action.
 - **Working notes:** rule 16 and `.claude/state/working.md`; the session briefing shows work in progress.
-- Plan for local dreaming: `docs/plans/2026-11-28-harness-and-dreaming.md` (Phase 3, not built yet).
 
 ## 0.2.0 (2026-11-28)
 - **Weekly review** (`weekly-review` skill in the shared plugin): reads the week's evidence (`week-data.mjs`), proposes improvements for the user, for their foundation and for the kit, applies only what the user approves, reruns evals after skill or term changes, and saves `4-trust/reviews/<date>.md` with a kit-feedback section.

@@ -31,3 +31,6 @@ Run quick probes (one-off `claude -p` checks) in a throwaway copy of the test cl
 
 ## What cannot be tested this way
 `/skills`, `/memory`, `/hooks` and other interactive commands do not run in `claude -p` (`/context` does). Interactive permission prompts are not shown; a confirmation counts as "No". Chat and Cowork are not covered.
+
+## Testing dreaming
+`node testing/dream-test.mjs --calibrate` copies the kit to a temporary folder under your home folder, adds an "At-risk account" term (14 days), and runs a real dream (one model call) on the seeded transcripts in `dream-fixtures/` (see its README for the answer key). It checks the proposals file: the recurring correction and the 21-vs-14 contradiction are proposed, the one-off is not, no contact name, email, phone or account number appears, and nothing else changed. `--calibrate` adds a check that must fail. Expect `1 FAILED` with `--calibrate`, and `ALL PASS` without it.

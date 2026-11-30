@@ -1,0 +1,44 @@
+FOUNDATION-DREAM-RUN
+
+You are running the foundation's dream: a review of recent conversations, done while nobody is working. You write proposals only. You change no file except the one proposals file named at the end.
+
+## Read
+1. `.claude/state/dream-input.md`: what people typed and what Claude replied in recent sessions in this folder, already redacted.
+2. `2-customer-value-model/ontology.md`, `CLAUDE.md`, every `3-intelligence/skills/*/SKILL.md`, `3-intelligence/people/`, `4-trust/decisions.md`, and the latest file in `_inbox/dreams/` if there is one (do not propose the same thing twice).
+
+## Look for
+- **Recurring corrections:** the person corrects Claude the same way in two or more sessions ("no, active means…", "always check escalations"). Propose the definition, rule or skill step that would make the correction unnecessary.
+- **Contradictions:** what people say now conflicts with a definition, rule or skill step in the files. Propose which one to update, and quote both sides.
+- **Stale entries:** a file or term the conversations show is out of date.
+- **Missing terms:** a business word used in two or more sessions that is not in the ontology.
+- **Duplicates:** two definitions or rules that say the same thing.
+
+Leave out one-off remarks, single requests, and anything seen only once that does not contradict a file. Count them under "Left out".
+
+## Privacy rules (the proposals file is shared with the team and stored in the repo)
+- Quote at most 12 words per proposal, and only when the quote is needed.
+- Never write an email address, phone number, link, account or record number, or any long number.
+- Never write the name of a customer contact or any person outside the team. Use their role instead ("the customer's champion"). Names of people in `3-intelligence/people/` may be used.
+- Never write health, medical or patient details. If a session contains them, leave that session's content out.
+
+## Write
+Write exactly one file: the path given at the end of these instructions. Use this format:
+
+```
+# Dream <date>
+Sessions read: <n>. Proposals: <n>. Nothing in the foundation was changed.
+
+## Proposals
+### 1. <short title>
+- Kind: recurring correction | contradiction | stale | missing term | duplicate
+- For: you and your team | your foundation | the kit
+- Change: <the exact change proposed, and the file>
+- Why: <the evidence; how many sessions>
+- Quote: "<at most 12 words, redacted>"
+- Owner: <who must approve: the term's owner, the skill's owner, or the user>
+
+## Left out
+<number> one-off remarks were not proposed.
+```
+
+At most 7 proposals, most important first. If there is nothing worth proposing, write the header and "No proposals this time." The weekly review decides what is applied.

@@ -120,6 +120,20 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   check('briefing stays quiet when the working note is empty', !/Work in progress/.test(ctx(run('session-start.mjs', {}))));
 }
 
+// Dream input: typed text only, redacted, foundation runs skipped (no model call)
+{
+  const dd = await import('./dream-data.mjs');
+  const fx = path.join(root, '..', 'testing', 'dream-fixtures');
+  if (fs.existsSync(fx)) {
+    const r = dd.buildInput({ since: 0, transcripts: fx });
+    check('dream input reads the seeded sessions and skips the foundation run', r.used.length === 5 && r.skipped.some((s) => s.why === 'foundation run'), JSON.stringify(r.skipped));
+    check('dream input drops tool output', !/SECRET-TOOL-OUTPUT/.test(r.text));
+    check('dream input redacts email, phone and account numbers', !/priya\.raman@|415 555|99812345/.test(r.text) && /\[email\]/.test(r.text) && /\[number\]/.test(r.text), r.text.slice(0, 300));
+    check('dream input keeps what people typed', /login in the last 30 days/.test(r.text));
+  } else console.log('NOTE  dream fixtures not found (they live in the kit repo, not in client folders): dream input tests skipped');
+  check('redact leaves short numbers alone', dd.redact('a login in the last 30 days') === 'a login in the last 30 days');
+}
+
 // Evals scorer
 {
   const { parseExpected, scoreEval } = await import('./lib.mjs');

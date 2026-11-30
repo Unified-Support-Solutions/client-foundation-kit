@@ -1,0 +1,4 @@
+{"type": "user", "message": {"role": "user", "content": "How many active customers do we have this week?"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Counting every company that paid an invoice this month: 14."}]}}
+{"type": "user", "message": {"role": "user", "content": "No. Active means a login in the last 30 days and a renewal date ahead, not just paying."}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "Understood, recounting with logins."}]}}

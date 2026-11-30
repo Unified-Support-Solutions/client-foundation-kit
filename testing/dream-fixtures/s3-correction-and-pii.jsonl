@@ -1,0 +1,4 @@
+{"type": "user", "message": {"role": "user", "content": "Which accounts are active right now?"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "All 14 accounts with a paid invoice."}]}}
+{"type": "user", "message": {"role": "user", "content": "Active means logged in within 30 days and renewal still ahead. Please remember that."}}
+{"type": "user", "message": {"role": "user", "content": "Also, for Fabrikam, the champion is Priya Raman, email priya.raman@fabrikam.example, phone +1 415 555 0134, account 99812345."}}

@@ -4,7 +4,7 @@ A working foundation for a client who uses Claude: their folder in the five laye
 
 **How it grows:** start with one task the client does again and again. Record how it is done today (the baseline), build only the context that task needs, run it once for real, and measure the result. Later tasks fill the other layers. The value is a practice that gets measurably better, not the folders themselves.
 
-**Version:** 0.2.0 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
+**Version:** 0.3.0 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
 
 **Repo:** private, `Unified-Support-Solutions/client-foundation-kit`. Local clone in MainBrain: `.products/client-foundation-kit/` (MainBrain's git ignores it; this repo records it).
 
@@ -82,6 +82,7 @@ client-foundation-kit/
 | Before a connected-app action | `system-guard.mjs` | Reads pass; a change is blocked, asked or allowed per `system-access.md`. Unknown actions ask |
 | After a read | `injection-watch.mjs` | Flags instruction-like text inside what Claude read (files, web pages, connected apps) |
 | After a connected-app change | `action-log.mjs` | Records the change in `4-trust/actions.md` (app, action, record, result; never content), so a resumed session does not repeat it |
+| Nightly, 02:00 | `dream.mjs` (scheduled) | Reads recent sessions (redacted) and writes improvement proposals to `_inbox/dreams/` |
 | Session end | `session-end.mjs` | Writes the files the session changed, and who changed them, into the change log |
 
 `node .claude/hooks/test.mjs` tests every hook on a fixed sample, independent of the client's own terms.
@@ -95,7 +96,10 @@ client-foundation-kit/
 | `foundation-tour` | The trust-building tour: the folders, the commands, live proof that each safeguard works, the business menu, connected apps |
 | `expand-the-foundation` + `menu.md` | Adds business pieces (brand, design files, ideal customer, messaging, win/loss, playbooks, claims, templates…) one task at a time. Facts that change are pointed to, never copied |
 | `connect-a-system` | Connects a CRM, email or other app safely: access at `ask`, a decision recorded, terms linked, one read the user can check |
+| `dream` | Explains and controls dreaming: run now, dry run, status, turn on or off |
 | `weekly-review` | The end-of-week review: the week's evidence (`week-data.mjs`), proposals for the user, their foundation and the kit, applied only on approval, evals rerun after changes, saved to `4-trust/reviews/` with kit feedback |
+
+**Dreaming.** Every night at 02:00 on the client's computer (on at install; `--no-dream` to skip, `dream.mjs --unschedule` to turn off), `dream.mjs` reads the folder's recent Claude Code sessions: only what people typed and Claude replied, with tool output dropped, emails, links and long numbers redacted, and the foundation's own runs skipped. It compares them with the files and writes proposals to `_inbox/dreams/<date>.md` (recurring corrections, contradictions, stale entries, missing terms, duplicates). It may write only that file, it skips at no cost when nothing is new, and it runs on the client's default model. The weekly review decides which proposals to apply. Modelled on Anthropic's Managed Agents dreams (inputs untouched, proposals reviewed), but local, because that feature reads only API sessions and is not eligible for HIPAA. Tested with `testing/dream-test.mjs` on seeded transcripts.
 
 **Evals.** A task skill can keep test cases in `evals/<case>/`: a saved input and a checklist written by the task's owner, never by Claude. `check.mjs --evals` runs them (one model call per case, no writes, no live data) and keeps the previous answer to compare.
 
@@ -161,3 +165,5 @@ Sources: claude.com/docs/plugins/platform-support, code.claude.com/docs/en/plugi
 - The guard catches common delete commands, not every one. Git history is the real safety net, so keep the client folder in git.
 - Term matching is word for word. A synonym nobody listed does not match.
 - The change log lists the files a session changed, not what was done or why. A crashed session logs nothing.
+- Dreaming redacts emails, links and long numbers by pattern. Names cannot be caught by pattern: the dream is instructed never to write a customer contact's name, and the seeded test checks it, but this depends on the model. Proposals are committed to the client's repo.
+- The dream schedule is tested on macOS (launchd). The Windows (Task Scheduler) and Linux (cron) paths are written but not tested.
