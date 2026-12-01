@@ -87,6 +87,8 @@ client-foundation-kit/
 
 `node .claude/hooks/test.mjs` tests every hook on a fixed sample, independent of the client's own terms.
 
+**Claude Code's own rules (`kit/.claude/settings.json`)** add a second layer the model cannot edit without the person's approval (`.claude/` is a protected folder): deny rules for reading or writing `.env`, key and secrets files and for `rm`, `unlink`, `git rm`, `git clean` and `find -delete`; ask rules before changing the trust files; and the Bash sandbox, which stops writes outside the folder and network traffic except to GitHub and Anthropic (macOS, Linux and WSL2; native Windows runs unsandboxed). Tested live 2026-12-01: `.env` refused through the Read tool and `cat`, `/bin/rm` stopped by the guard, a write outside the folder stopped by the sandbox. The installer adds these to an existing project's settings without removing any of its own.
+
 **The shared skills (`plugin/skills/`)**
 
 | Skill | What it does |

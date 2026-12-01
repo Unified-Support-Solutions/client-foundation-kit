@@ -1,4 +1,59 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./**/*.pem)",
+      "Read(./**/*.key)",
+      "Read(./**/*.p12)",
+      "Read(./**/secrets.*)",
+      "Read(./**/credentials*.json)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Edit(./**/.env)",
+      "Edit(./**/.env.*)",
+      "Edit(./**/*.pem)",
+      "Edit(./**/*.key)",
+      "Edit(./**/*.p12)",
+      "Edit(./**/secrets.*)",
+      "Edit(./**/credentials*.json)",
+      "Bash(rm *)",
+      "Bash(rmdir *)",
+      "Bash(unlink *)",
+      "Bash(shred *)",
+      "Bash(git rm *)",
+      "Bash(git clean *)",
+      "Bash(find * -delete*)",
+      "Bash(cat .env*)",
+      "Bash(cat ./.env*)"
+    ],
+    "ask": [
+      "Edit(./4-trust/system-access.md)",
+      "Edit(./4-trust/decisions.md)",
+      "Edit(./4-trust/actions.md)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "filesystem": {
+      "denyRead": [
+        "./.env",
+        "./.env.*"
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "*.github.com",
+        "*.githubusercontent.com",
+        "api.anthropic.com",
+        "*.anthropic.com",
+        "claude.ai"
+      ]
+    }
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -32,7 +87,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit|Bash",
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
         "hooks": [
           {
             "type": "command",
@@ -62,7 +117,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Read|WebFetch|mcp__.*",
+        "matcher": "Read|WebFetch|WebSearch|Grep|Bash|mcp__.*",
         "hooks": [
           {
             "type": "command",

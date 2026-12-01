@@ -199,8 +199,10 @@ export function scoreEval(output, expected) {
 // A tool that starts with a read verb is a read. A write verb anywhere is a change. Neither: treated as a change.
 export function isConnectorWrite(tool) {
   const t = String(tool).toLowerCase();
-  const WRITE = /(^|_)(create|update|delete|remove|send|post|reply|forward|write|set|add|edit|patch|upload|submit|merge|archive|trash|move|manage|batch|import|publish|schedule|invite|share|void|apply|mark|label|react|comment|connect)(_|$)/;
-  const READ = /(^|_)(get|list|search|read|query|fetch|find|describe|lookup|view|show|check|count|export|download|status|whoami|who_am_i|render|preview|validate|analy[sz]e|summari[sz]e|suggest|discover|resolve|guide|guidance|ask)(_|$)/;
-  const startsRead = /^(get|list|search|read|query|fetch|find|describe|lookup|view|show|check|count|download|render|preview|validate|analy[sz]e|summari[sz]e|suggest|discover|resolve|ask)(_|$)/.test(t);
-  return startsRead ? false : WRITE.test(t) || !READ.test(t);
+  // A change verb anywhere makes it a change (fetch_and_delete_message is a change).
+  const WRITE = /(^|_)(create|update|delete|remove|send|post|reply|forward|write|set|add|edit|patch|upload|submit|merge|archive|trash|move|manage|batch|import|publish|schedule|invite|share|void|apply|mark|label|react|comment|connect|resolve|modify|insert|upsert|replace|rename|assign|close|cancel|approve|reject|run|execute|trigger|enable|disable|grant|revoke|restore|purge|unshare|clear)(_|$)/;
+  // Only a name that starts with a read verb, and has no change verb, is a read. Anything else asks.
+  const READ_START = /^(get|list|search|read|fetch|find|describe|lookup|view|show|check|count|download|render|preview|validate|analy[sz]e|summari[sz]e|suggest|discover)(_|$)/;
+  if (WRITE.test(t)) return true;
+  return !READ_START.test(t);
 }

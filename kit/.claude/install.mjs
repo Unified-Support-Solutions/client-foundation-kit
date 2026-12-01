@@ -89,8 +89,19 @@ for (const rel of files) {
         if (!present) { theirs.hooks[ev].push(g); added.push(`${ev}${g.matcher ? ` (${g.matcher})` : ''}`); }
       }
     }
-    if (added.length) { plan.merge.push(`${rel}: add hooks ${added.join(', ')}; existing settings stay`); actions.push(() => write(rel, JSON.stringify(theirs, null, 2) + '\n')); }
-    else plan.keep.push(`${rel} (foundation hooks already present)`);
+    // Permission rules: add the kit's deny and ask rules to theirs; never remove one of theirs.
+    for (const k of ['deny', 'ask']) {
+      const mine = ours.permissions?.[k] || [];
+      theirs.permissions = theirs.permissions || {};
+      const have = new Set(theirs.permissions[k] || []);
+      const extra = mine.filter((r) => !have.has(r));
+      if (extra.length) { theirs.permissions[k] = [...(theirs.permissions[k] || []), ...extra]; added.push(`${extra.length} ${k} rule(s)`); }
+    }
+    // Sandbox: add the kit's only if they have none; never change theirs.
+    if (ours.sandbox && !theirs.sandbox) { theirs.sandbox = ours.sandbox; added.push('the Bash sandbox'); }
+    else if (ours.sandbox && theirs.sandbox && theirs.sandbox.enabled === false) plan.conflict.push(`${rel}: your settings turn the Bash sandbox off. The kit recommends it on; left as yours.`);
+    if (added.length) { plan.merge.push(`${rel}: add ${added.join(', ')}; existing settings stay`); actions.push(() => write(rel, JSON.stringify(theirs, null, 2) + '\n')); }
+    else plan.keep.push(`${rel} (foundation hooks, rules and sandbox already present)`);
     continue;
   }
 
