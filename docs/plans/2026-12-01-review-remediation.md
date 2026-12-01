@@ -4,7 +4,9 @@
 
 Source: the verification of all 29 findings against commit `49ae71b` (in the session record): 26 still present, 2 qualified, 1 partly incorrect, 1 unverifiable (Windows). Finding numbers below are the review's.
 
-**Decisions for Ryan before Phase 1** (Phase 0 does not wait):
+**Decisions (Ryan, 2026-12-01):** 1. trust files: **ask the person**. 2. platform layer: **permission rules and the Bash sandbox**, both. 3. dream output with personal data: **redact and save**.
+
+The questions as they were put:
 1. **Trust files** (`system-access.md`, `decisions.md`, `actions.md`): when Claude tries to change one, should Claude Code **ask the person** (recommended: the client stays able to change their own rules through Claude, with a visible approval) or **block it outright** (the person edits the file by hand)?
 2. **Platform enforcement:** add Claude Code's own permission rules and its Bash sandbox to the kit's settings, on top of the hooks (recommended), knowing they can also block some legitimate commands?
 3. **Dream output with personal data:** when the scan finds something, should the script **redact it and save** (recommended) or **refuse to save** the file?

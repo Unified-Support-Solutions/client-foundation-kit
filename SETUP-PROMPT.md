@@ -23,7 +23,7 @@ Ask me these questions, one at a time. Wait for each answer.
 4. Do you have existing files to bring in? If yes, where are they?
 
 **Step 2. Find my first task.**
-Use the `find-next-task` skill in `3-intelligence/skills/`. Walk through my last two weeks with me, score each task I name, and recommend one first task and a second choice. Save every candidate in `3-intelligence/task-candidates.md`. I choose the task.
+Use the `find-next-task` skill (from the shared foundation plugin; if it is not installed yet, follow the steps in it from the kit repo's `plugin/skills/find-next-task/SKILL.md`). Walk through my last two weeks with me, score each task I name, and recommend one first task and a second choice. Save every candidate in `3-intelligence/task-candidates.md`. I choose the task.
 
 **Step 3. Describe the chosen task.**
 Ask me these questions about the task I chose, one at a time:
@@ -37,7 +37,7 @@ Ask me these questions about the task I chose, one at a time:
 3. Which words does the task use that someone new could get wrong? For each word, tell me what it means, the other words people use for it, where it lives in your systems, who knows it best, and the word it gets mixed up with. Three to five words are enough.
 
 **Step 4. Fill in `CLAUDE.md` and `CLAUDE.local.md`.**
-`CLAUDE.md` is shared by everyone who uses this folder. Fill its blanks with the company, the team from Step 1, our shared priorities and the systems. Fill the blanks in `4-trust/change-log.md` too. Use today's date.
+`CLAUDE.md` is shared by everyone who uses this folder (in an existing project, the foundation's shared rules are in `FOUNDATION.md`: fill the blanks there). Fill its blanks with the company, the team from Step 1, our shared priorities and the systems. Fill the blanks in `4-trust/change-log.md` too. Use today's date.
 Then copy `CLAUDE.local.example.md` to `CLAUDE.local.md` and fill it in for me: my name, role, priorities and how I like to work. It stays on my computer. Each other person makes their own when they first open the folder.
 Show me both files.
 
@@ -81,7 +81,7 @@ Give me one page:
 - anything sensitive from Step 9
 - the second-choice task from `3-intelligence/task-candidates.md`, as the next task.
 
-Then add one line to `4-trust/change-log.md` for this setup. Last, run `node .claude/hooks/check.mjs --live` and show me the result. Fix every FAIL line before you stop. The WARN lines are my next steps.
+Then turn on dreaming, as the kit does at install: run `node .claude/hooks/dream.mjs --schedule` (skip it only if I say no, and record that in `4-trust/decisions.md`). Then add one line to `4-trust/change-log.md` for this setup. Last, run `node .claude/hooks/check.mjs --live` and show me the result. Fix every FAIL line before you stop. The WARN lines are my next steps.
 
 Do not delete anything at any step.
 

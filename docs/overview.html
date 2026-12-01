@@ -220,7 +220,7 @@ a { color: var(--accent); }
         <div class="fdn">Claude reads the CRM through a connected app. Reading is allowed. A change waits for the named approver.<span class="mech">connected app · access rules</span></div></div>
       <div class="stage"><div class="when">Safety</div>
         <div class="chat">Only your attention stops a wrong action.</div>
-        <div class="fdn">Stopped before they happen: saving passwords, deleting files, unapproved CRM changes. An instruction hidden in a CRM note was quoted and ignored.<span class="mech">safety checks · hidden-instruction watch</span></div></div>
+        <div class="fdn">Caught before they happen: saving passwords, deleting files, unapproved CRM changes. An instruction hidden in a CRM note was quoted and ignored.<span class="mech">safety checks · hidden-instruction watch</span></div></div>
       <div class="stage"><div class="when">The answer</div>
         <div class="chat">Fluent and confident, whether it is right or not.</div>
         <div class="fdn">The count, where each number came from, and a flag: "at-risk" is your team's draft definition, so check with Sam before you rely on it.<span class="mech">rules · sources · flags</span></div></div>
@@ -272,7 +272,7 @@ a { color: var(--accent); }
 
     <div class="cant">
       <div><h3>The team shares it</h3><p class="muted">One set of definitions and rules for everyone, not what one person remembers to type.</p></div>
-      <div><h3>The rules hold</h3><p class="muted">In Claude Code, safety checks block actions the rules forbid, whatever the prompt says.</p></div>
+      <div><h3>The rules hold</h3><p class="muted">In Claude Code, safety checks catch the common mistakes before they happen, and every change is recorded. Guardrails, not a lock: git history and your approval are the backstop.</p></div>
       <div><h3>It outlasts people</h3><p class="muted">What your people know is written down, so it stays when someone leaves.</p></div>
       <div><h3>It proves itself</h3><p class="muted">Before and after, run by run, so you know whether it is worth the upkeep. If it is not, you simplify or drop it.</p></div>
     </div>
@@ -390,7 +390,7 @@ a { color: var(--accent); }
       <div class="ev"><div class="when">Session starts</div><div class="what"><h3>A short briefing</h3><p>The latest changes, the latest results, how many items still need confirmation, and the skills available.</p></div></div>
       <div class="ev"><div class="when">You type a request</div><div class="what"><h3>Your words get their meaning</h3><p>Claude receives the definitions of the terms in your request, and only those.</p>
         <div class="example"><span class="you">You: "How many live customers churned last quarter?"</span><span>Claude receives the definitions of Active customer and Churned customer. Both are still to confirm, so Claude asks their owner before it counts.</span></div></div></div>
-      <div class="ev"><div class="when">Before an action</div><div class="what"><h3>A safety check</h3><p>Claude cannot save passwords or keys into the folder, and cannot delete files. Before it changes anything in a connected app, such as your CRM or email, it checks your access rules. Reading is allowed. A change is blocked, or waits for the approver, until you decide the work is reliable enough to allow it.</p></div></div>
+      <div class="ev"><div class="when">Before an action</div><div class="what"><h3>A safety check</h3><p>Checks catch the common ways of saving passwords or keys into the folder and of deleting files. Before it changes anything in a connected app, such as your CRM or email, it checks your access rules. Reading is allowed. A change is blocked, or waits for the approver, until you decide the work is reliable enough to allow it.</p></div></div>
       <div class="ev"><div class="when">Session ends</div><div class="what"><h3>A record of what changed</h3><p>The files the session changed are added to the change log, so anyone can see what was done and when.</p></div></div>
     </div>
   </section>

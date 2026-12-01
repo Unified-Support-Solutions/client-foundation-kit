@@ -125,22 +125,25 @@ export function toConfirmCount() {
 }
 
 // Session stamps: SessionStart records when a session began; SessionEnd reads it back.
-const STATE = () => path.join(ROOT, '.claude/state');
+// Stamps live in their own folder so the 7-day cleanup can never touch other saved state
+// (the dream checkpoint, working notes, eval answers, logs).
+const STAMPS = () => path.join(ROOT, '.claude/state/sessions');
 export function stampSession(id) {
   if (!id) return;
   try {
-    fs.mkdirSync(STATE(), { recursive: true });
-    for (const f of fs.readdirSync(STATE())) {
-      const p = path.join(STATE(), f);
-      if (Date.now() - fs.statSync(p).mtimeMs > 7 * 864e5) fs.unlinkSync(p);
+    fs.mkdirSync(STAMPS(), { recursive: true });
+    for (const f of fs.readdirSync(STAMPS())) {
+      const p = path.join(STAMPS(), f);
+      if (f.endsWith('.json') && Date.now() - fs.statSync(p).mtimeMs > 7 * 864e5) fs.unlinkSync(p);
     }
   } catch {}
-  try { fs.writeFileSync(path.join(STATE(), `${id}.json`), JSON.stringify({ started: Date.now() })); } catch {}
+  // Keep the first start time if this session was already stamped (compaction or resume).
+  try { const p = path.join(STAMPS(), `${id}.json`); if (!fs.existsSync(p)) fs.writeFileSync(p, JSON.stringify({ started: Date.now() })); } catch {}
 }
 export function readStamp(id) {
-  try { return JSON.parse(fs.readFileSync(path.join(STATE(), `${id}.json`), 'utf8')).started; } catch { return null; }
+  try { return JSON.parse(fs.readFileSync(path.join(STAMPS(), `${id}.json`), 'utf8')).started; } catch { return null; }
 }
-export function clearStamp(id) { try { fs.unlinkSync(path.join(STATE(), `${id}.json`)); } catch {} }
+export function clearStamp(id) { try { fs.unlinkSync(path.join(STAMPS(), `${id}.json`)); } catch {} }
 
 // Files under the foundation changed since a time. Skips dot folders and node_modules.
 export function changedSince(ms) {

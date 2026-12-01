@@ -160,6 +160,7 @@ Sources: claude.com/docs/plugins/platform-support, code.claude.com/docs/en/plugi
 - **The user's own setup is never changed.** `~/.claude/CLAUDE.md`, `~/.claude/settings.json` and their hooks stay as they are and load alongside the foundation.
 
 ## Known limits
+- **The hooks are guardrails against accidents, not a security boundary.** They catch common mistakes and record changes; a model with a shell could get around a pattern-based check. Claude Code's own permission rules are the stronger layer, git history is the safety net, and people approve anything that leaves the company (reviewed by Codex, 2026-12-01; fixes in `docs/plans/2026-12-01-review-remediation.md`).
 - Tested in Claude Code on macOS only. Chat, Cowork and Windows are not tested.
 - Claude Code does not read `CLAUDE.md` in some temporary folders (`/private/tmp`). `check.mjs --live` confirms that `CLAUDE.md` reaches Claude.
 - The system guard classifies a connected-app action by its name. Checked against real connector names in tests, and live only against a fake CRM.

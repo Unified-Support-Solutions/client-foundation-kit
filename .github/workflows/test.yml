@@ -17,6 +17,9 @@ jobs:
         run: claude plugin validate plugin
       - name: Validate the client plugin template
         run: claude plugin validate kit
+      - name: No overclaimed safety wording
+        run: |
+          if grep -rniE "cannot talk its way|whatever the prompt says|cannot make a write the rules forbid" --include='*.md' --include='*.html' . | grep -v 'docs/plans/\|docs/tour-transcript\|docs/video/'; then echo "Overclaimed safety wording found"; exit 1; fi
       - name: Versions agree
         run: |
           v=$(cat kit/.claude/KIT_VERSION)

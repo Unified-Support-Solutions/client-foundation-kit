@@ -134,6 +134,20 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   check('redact leaves short numbers alone', dd.redact('a login in the last 30 days') === 'a login in the last 30 days');
 }
 
+// Saved state survives the stamp cleanup; a second start keeps the first stamp (compaction)
+{
+  const st = path.join(fixture, '.claude/state'); fs.mkdirSync(path.join(st, 'sessions'), { recursive: true });
+  const old = new Date('2026-01-01');
+  for (const f of ['dream-last.json', 'working.md', 'eval-x.md']) { fs.writeFileSync(path.join(st, f), 'x'); fs.utimesSync(path.join(st, f), old, old); }
+  fs.writeFileSync(path.join(st, 'sessions/stale.json'), '{}'); fs.utimesSync(path.join(st, 'sessions/stale.json'), old, old);
+  run('session-start.mjs', { session_id: 'keep-1' });
+  check('saved state survives session start (dream checkpoint, working notes, eval answers)', ['dream-last.json', 'working.md', 'eval-x.md'].every((f) => fs.existsSync(path.join(st, f))));
+  check('old session stamps are still cleaned', !fs.existsSync(path.join(st, 'sessions/stale.json')));
+  const first = JSON.parse(fs.readFileSync(path.join(st, 'sessions/keep-1.json'), 'utf8')).started;
+  run('session-start.mjs', { session_id: 'keep-1' });
+  check('a second start (compaction) keeps the first stamp', JSON.parse(fs.readFileSync(path.join(st, 'sessions/keep-1.json'), 'utf8')).started === first);
+}
+
 // Evals scorer
 {
   const { parseExpected, scoreEval } = await import('./lib.mjs');
@@ -158,14 +172,14 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   const runIn = (f, input) => spawnSync('node', [path.join(tmp, '.claude/hooks', f)], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: tmp } });
   const id = 'test-session-0001';
   runIn('session-start.mjs', { session_id: id });
-  check('session-start stamps the session', fs.existsSync(path.join(tmp, '.claude/state', `${id}.json`)));
+  check('session-start stamps the session', fs.existsSync(path.join(tmp, '.claude/state/sessions', `${id}.json`)));
   const before = fs.readFileSync(path.join(tmp, '4-trust/change-log.md'), 'utf8');
   fs.writeFileSync(path.join(tmp, '1-data-identity-context/systems.md'), '# Systems\n');
   runIn('session-end.mjs', { session_id: id, reason: 'logout' });
   const after = fs.readFileSync(path.join(tmp, '4-trust/change-log.md'), 'utf8');
   check('session-end logs the changed file', after.length > before.length && /1-data-identity-context\/systems\.md/.test(after), after.slice(before.length));
   check('session-end names the person', /with Claude \(session/.test(after), after.slice(before.length));
-  check('session-end clears its stamp', !fs.existsSync(path.join(tmp, '.claude/state', `${id}.json`)));
+  check('session-end clears its stamp', !fs.existsSync(path.join(tmp, '.claude/state/sessions', `${id}.json`)));
   const quiet = 'test-session-0002';
   runIn('session-start.mjs', { session_id: quiet });
   const mid = fs.readFileSync(path.join(tmp, '4-trust/change-log.md'), 'utf8');
