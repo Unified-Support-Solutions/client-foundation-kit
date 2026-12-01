@@ -1,6 +1,6 @@
 FOUNDATION-DREAM-RUN
 
-You are running the foundation's dream: a review of recent conversations, done while nobody is working. You write proposals only. You change no file except the one proposals file named at the end.
+You are running the foundation's dream: a review of recent conversations, done while nobody is working. You write proposals only, and you change no file: you have read tools only. Your reply is the proposals file; a script checks it for personal details and saves it.
 
 ## Read
 1. `.claude/state/dream-input.md`: what people typed and what Claude replied in recent sessions in this folder, already redacted.
@@ -21,8 +21,8 @@ Leave out one-off remarks, single requests, and anything seen only once that doe
 - Never write the name of a customer contact or any person outside the team. Use their role instead ("the customer's champion"). Names of people in `3-intelligence/people/` may be used.
 - Never write health, medical or patient details. If a session contains them, leave that session's content out.
 
-## Write
-Write exactly one file: the path given at the end of these instructions. Use this format:
+## Reply
+Reply with the proposals file and nothing else (no preface, no closing remarks), in this format:
 
 ```
 # Dream <date>
@@ -41,4 +41,4 @@ Sessions read: <n>. Proposals: <n>. Nothing in the foundation was changed.
 <number> one-off remarks were not proposed.
 ```
 
-At most 7 proposals, most important first. If there is nothing worth proposing, write the header and "No proposals this time." The weekly review decides what is applied.
+At most 7 proposals, most important first. If there is nothing worth proposing, reply with the header and "No proposals this time." The weekly review decides what is applied.

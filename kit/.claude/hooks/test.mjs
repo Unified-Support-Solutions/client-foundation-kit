@@ -131,6 +131,31 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
     check('dream input redacts email, phone and account numbers', !/priya\.raman@|415 555|99812345/.test(r.text) && /\[email\]/.test(r.text) && /\[number\]/.test(r.text), r.text.slice(0, 300));
     check('dream input keeps what people typed', /login in the last 30 days/.test(r.text));
   } else console.log('NOTE  dream fixtures not found (they live in the kit repo, not in client folders): dream input tests skipped');
+  const red = dd.redact('Write to 42 Elm Street, ID CUST-88A12, mobile +44/7911/123456, see www.example.com');
+  check('redaction covers addresses, letter-and-number IDs, slash phones and bare web addresses', !/Elm Street|CUST-88A12|7911|example\.com/.test(red), red);
+  check('person names are found for scrubbing, team members are kept', (() => { const n = dd.personNames('Priya Raman called Sam Ortiz on Friday', ['Sam Ortiz']); return n.includes('Priya') && n.includes('Raman') && !n.includes('Sam'); })());
+  if (fs.existsSync(fx)) {
+    process.env.DREAM_MAX_SESSIONS = '2';
+    const dd2 = await import('./dream-data.mjs?cap');
+    let done = {}, seen = [];
+    for (let i = 0; i < 4; i++) { const r = dd2.buildInput({ since: 0, done, transcripts: fx }); seen.push(...r.used.map((u) => u.file)); Object.assign(done, r.processed); }
+    delete process.env.DREAM_MAX_SESSIONS;
+    check('capped sessions are read on later runs, none twice', new Set(seen).size === 5 && seen.length === 5, seen.join(','));
+  }
+  {
+    const odd = fs.mkdtempSync(path.join(os.tmpdir(), "ACME & Sons $(id) 'q'-"));
+    fs.cpSync(path.join(root, '.claude'), path.join(odd, '.claude'), { recursive: true });
+    const pr = spawnSync('node', [path.join(odd, '.claude/hooks/dream.mjs'), '--print-schedule'], { encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: odd } });
+    let job = null; try { job = JSON.parse(pr.stdout); } catch {}
+    if (process.platform === 'darwin' && job) { const pf = path.join(odd, 'test.plist'); fs.writeFileSync(pf, job.plist); check('schedule file stays valid with & and quotes in the folder name', spawnSync('plutil', ['-lint', pf]).status === 0); }
+    if (job) {
+      const line = job.cron.replace(/^0 2 \* \* \* /, '').replace(/ # .*$/, '');
+      check('cron line parses as shell', spawnSync('sh', ['-n', '-c', line]).status === 0);
+      const echoed = spawnSync('sh', ['-c', line.replace(/ && PATH=.*/, ' && pwd')], { encoding: 'utf8' }).stdout.trim();
+      check('cron line runs no $(…) from the folder name', echoed.endsWith(path.basename(odd)), echoed);
+    } else check('dream.mjs --print-schedule works', false, pr.stderr);
+    fs.rmSync(odd, { recursive: true, force: true });
+  }
   check('redact leaves short numbers alone', dd.redact('a login in the last 30 days') === 'a login in the last 30 days');
 }
 

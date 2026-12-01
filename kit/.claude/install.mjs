@@ -143,7 +143,7 @@ show('MERGE (your file stays, foundation lines added)', plan.merge);
 show('KEEP (nothing changes)', plan.keep);
 show('NEEDS YOU (left alone)', plan.conflict);
 
-const dreamPlanned = !noDream && !(upgrade && fs.existsSync(path.join(dst, '.claude/state/dream-last.json')));
+const dreamPlanned = !noDream && !fs.existsSync(path.join(dst, '.claude/state/dream-off.json'));
 show('SCHEDULE', dreamPlanned ? ['Dreaming: a nightly run at 02:00 on this computer reads recent sessions (redacted) and writes proposals to _inbox/dreams/. Turn it off any time: node .claude/hooks/dream.mjs --unschedule. Skip now with --no-dream.'] : []);
 
 if (!apply) {
@@ -152,7 +152,7 @@ if (!apply) {
 }
 for (const a of actions) a();
 if (dreamPlanned) {
-  const s = spawnSync(process.execPath, [path.join(dst, '.claude/hooks/dream.mjs'), '--schedule'], { cwd: dst, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dst } });
+  const s = spawnSync(process.execPath, [path.join(dst, '.claude/hooks/dream.mjs'), '--schedule', '--if-not-off'], { cwd: dst, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dst } });
   console.log((s.stdout || s.stderr || '').trim());
 }
 console.log(upgrade ? `\nUpgraded. Only the kit's own tools were replaced; your content was not changed, and nothing was deleted.` : `\nInstalled. Nothing was overwritten or deleted.`);
