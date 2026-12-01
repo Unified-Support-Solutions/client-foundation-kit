@@ -37,7 +37,15 @@ else {
 const local = rd('CLAUDE.local.md');
 if (!local) say('WARN', 'no CLAUDE.local.md on this computer: copy CLAUDE.local.example.md and fill in who you are');
 else (local.match(/\{\{[A-Z_]+\}\}/g) || []).length ? say('WARN', 'CLAUDE.local.md still has blanks') : say('PASS', 'CLAUDE.local.md filled in (this computer only)');
-/(^|\n)CLAUDE\.local\.md/.test(rd('.gitignore') || '') ? say('PASS', '.gitignore keeps CLAUDE.local.md private') : say('FAIL', '.gitignore does not keep CLAUDE.local.md private');
+{
+  const inGit = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: root, encoding: 'utf8' }).stdout.trim() === 'true';
+  if (!inGit) /(^|\n)CLAUDE\.local\.md/.test(rd('.gitignore') || '') ? say('WARN', 'not a git repo yet: .gitignore names CLAUDE.local.md, but git cannot confirm it') : say('FAIL', '.gitignore does not keep CLAUDE.local.md private');
+  else for (const f of ['CLAUDE.local.md', '.claude/state/dream-input.md']) {
+    const ignored = spawnSync('git', ['check-ignore', '-q', '--no-index', f], { cwd: root }).status === 0;
+    const tracked = spawnSync('git', ['ls-files', '--error-unmatch', f], { cwd: root }).status === 0;
+    tracked ? say('FAIL', `${f} is tracked by git: remove it from the index (git rm --cached ${f}); the ignore rule does not untrack it`) : ignored ? say('PASS', `git keeps ${f} private`) : say('FAIL', `git does not ignore ${f}: check .gitignore for a "!" rule`);
+  }
+}
 const logRows = (rd('4-trust/change-log.md') || '').split('\n').filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l));
 logRows.length ? say('PASS', `change log has ${logRows.length} dated entr${logRows.length === 1 ? 'y' : 'ies'}`) : say('WARN', 'change log has no dated entries yet');
 rd('1-data-identity-context/systems.md') ? say('PASS', 'systems list exists') : say('WARN', '1-data-identity-context/systems.md not started');
@@ -166,11 +174,26 @@ say(conf ? 'PASS' : 'WARN', `${conf} of ${terms.length} terms confirmed by their
 console.log('\nHOOKS');
 let settings = {};
 try { settings = JSON.parse(rd('.claude/settings.json')); say('PASS', '.claude/settings.json is valid'); } catch { say('FAIL', '.claude/settings.json is missing or not valid JSON'); }
-for (const [ev, file] of [['SessionStart', 'session-start.mjs'], ['UserPromptSubmit', 'prompt-meaning.mjs'], ['SubagentStart', 'subagent-start.mjs'], ['PreToolUse', 'guard.mjs'], ['PreToolUse', 'system-guard.mjs'], ['PostToolUse', 'injection-watch.mjs'], ['PostToolUse', 'action-log.mjs'], ['SessionEnd', 'session-end.mjs']]) {
-  const wired = JSON.stringify(settings.hooks?.[ev] || []).includes(file);
+// Each hook must be registered for the right event AND the right matcher, or it never fires.
+const EXPECT = [
+  ['SessionStart', 'session-start.mjs', null], ['UserPromptSubmit', 'prompt-meaning.mjs', null], ['SubagentStart', 'subagent-start.mjs', null],
+  ['PreToolUse', 'guard.mjs', ['Write', 'Edit', 'MultiEdit', 'Bash']], ['PreToolUse', 'system-guard.mjs', ['mcp__']],
+  ['PostToolUse', 'injection-watch.mjs', ['Read', 'WebFetch', 'mcp__']], ['PostToolUse', 'action-log.mjs', ['mcp__']], ['SessionEnd', 'session-end.mjs', null],
+];
+if (settings.disableAllHooks) say('FAIL', 'settings.json has "disableAllHooks": no foundation hook runs');
+for (const [ev, file, needs] of EXPECT) {
+  const groups = (settings.hooks?.[ev] || []).filter((g) => JSON.stringify(g.hooks || []).includes('/' + file));
   const exists = fs.existsSync(path.join(dir, file));
-  wired && exists ? say('PASS', `${ev} -> ${file}`) : say('FAIL', `${ev} -> ${file} ${exists ? 'is not registered in settings.json' : 'file is missing'}`);
+  if (!exists) { say('FAIL', `${ev} -> ${file}: file is missing`); continue; }
+  if (!groups.length) { say('FAIL', `${ev} -> ${file} is not registered in settings.json`); continue; }
+  const matcher = groups.map((g) => g.matcher || '').join('|');
+  const missing = (needs || []).filter((n) => !matcher.split('|').some((m) => m === n || m.startsWith(n) || m === '*' || m === '.*'));
+  missing.length ? say('FAIL', `${ev} -> ${file} is registered, but its matcher "${matcher}" does not cover ${missing.join(', ')}: it will not fire for those`) : say('PASS', `${ev} -> ${file}`);
 }
+const perms = settings.permissions || {};
+const denies = (perms.deny || []).join(' ');
+['Read(./.env)', 'Bash(rm *)'].every((r) => denies.includes(r)) ? say('PASS', 'Claude Code deny rules for secrets and deletes are present') : say('WARN', 'Claude Code deny rules for secrets and deletes are missing from settings.json (the second layer)');
+settings.sandbox?.enabled ? say('PASS', 'Bash sandbox is on') : say('WARN', 'the Bash sandbox is off in settings.json (macOS, Linux, WSL2)');
 const QUICK = process.argv.includes('--quick');
 const t = QUICK ? { status: 0 } : spawnSync('node', [path.join(dir, 'test.mjs')], { encoding: 'utf8' });
 if (QUICK) console.log('NOTE  --quick: hook tests and plugin checks skipped');

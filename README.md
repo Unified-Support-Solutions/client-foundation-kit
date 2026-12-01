@@ -51,7 +51,7 @@ client-foundation-kit/
 
 ## How clients get updates
 - **Shared skills** (`plugin/skills/`) update on their own: clients install the **foundation** plugin from this repo's marketplace with "Sync automatically" on.
-- **Tools** (hooks, `check.mjs`, `test.mjs`, the installer) update with `node <this repo>/kit/.claude/install.mjs <client folder> --upgrade`, preview first, then `--apply`. It replaces only the kit's own tools, adds new hooks to settings, adds missing template files, and lists new `CLAUDE.md` rules for a person to add. It never changes the client's content.
+- **Tools** (hooks, `check.mjs`, `test.mjs`, the installer) are fingerprinted at install (`.claude/kit-manifest.json`). An upgrade replaces a tool only if the client has not edited it (edited ones are kept and listed), backs up what it replaces in `.claude/state/upgrade-backup/`, and refuses any path that leads outside the folder through a symlink. They update with `node <this repo>/kit/.claude/install.mjs <client folder> --upgrade`, preview first, then `--apply`. It replaces only the kit's own tools, adds new hooks to settings, adds missing template files, and lists new `CLAUDE.md` rules for a person to add. It never changes the client's content.
 - **Releasing:** bump `plugin/.claude-plugin/plugin.json`, `kit/.claude/KIT_VERSION` and `CHANGELOG.md` together (CI checks the two versions agree), then tag `vX.Y.Z`.
 - **Access:** the repo is private. Clients need read access to install the shared plugin: add them as read-only outside collaborators, or grant the Claude GitHub App access.
 

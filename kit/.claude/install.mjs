@@ -18,6 +18,7 @@
 // - .claude-plugin/: if the target already has plugin files, they are kept; merge by hand.
 // Nothing is ever deleted.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,11 +55,35 @@ const plan = { add: [], update: [], keep: [], merge: [], conflict: [] };
 const actions = [];
 const exists = (rel) => fs.existsSync(path.join(dst, rel));
 const read = (base, rel) => fs.readFileSync(path.join(base, rel), 'utf8');
+// Never write outside the client folder: resolve the nearest existing part of each path, symlinks included.
+// The target folder itself may be new; its nearest existing parent decides where it really is.
+const realOf = (p) => { let q = p; const tail = []; while (!fs.existsSync(q) && q !== path.dirname(q)) { tail.unshift(path.basename(q)); q = path.dirname(q); } return path.join(fs.realpathSync(q), ...tail); };
+const dstReal = realOf(dst);
+const inside = (rel) => {
+  let r; try { r = realOf(path.join(dst, rel)); } catch { return false; }
+  return r === dstReal || r.startsWith(dstReal + path.sep);
+};
 const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(dst, rel)), { recursive: true }); fs.writeFileSync(path.join(dst, rel), text); };
 const copy = (rel) => { fs.mkdirSync(path.dirname(path.join(dst, rel)), { recursive: true }); fs.copyFileSync(path.join(src, rel), path.join(dst, rel)); };
 
+// Fingerprints of the kit's own tools as installed, so an upgrade can tell a client's edit from an old kit file.
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const MANIFEST = path.join('.claude', 'kit-manifest.json');
+let manifest = {}; try { manifest = JSON.parse(read(dst, MANIFEST)).files || {}; } catch {}
+const newManifest = {};
+const backup = (rel) => { const b = path.join('.claude', 'state', 'upgrade-backup', stampDir, rel); fs.mkdirSync(path.dirname(path.join(dst, b)), { recursive: true }); fs.copyFileSync(path.join(dst, rel), path.join(dst, b)); };
+const stampDir = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+
 for (const rel of files) {
-  if (upgrade && TOOL(rel) && exists(rel) && read(src, rel) !== read(dst, rel)) { plan.update.push(rel); actions.push(() => copy(rel)); continue; }
+  if (TOOL(rel)) newManifest[rel.split(path.sep).join('/')] = sha(read(src, rel));
+  if (!inside(rel)) { plan.conflict.push(`${rel}: refused, because the path leads outside the client folder (a symlink). Nothing written there.`); continue; }
+  if (upgrade && TOOL(rel) && exists(rel) && read(src, rel) !== read(dst, rel)) {
+    const key = rel.split(path.sep).join('/'), cur = sha(read(dst, rel));
+    if (manifest[key] && manifest[key] !== cur) { plan.conflict.push(`${rel}: you changed this kit file since it was installed. Kept yours; the new version is in the kit at the same path.`); newManifest[key] = manifest[key]; continue; }
+    plan.update.push(manifest[key] ? rel : `${rel} (no fingerprint from the earlier install; the old file is backed up in .claude/state/upgrade-backup/)`);
+    actions.push(() => { backup(rel); copy(rel); });
+    continue;
+  }
   if (upgrade && rel === 'CLAUDE.md') {
     const shared = exists('FOUNDATION.md') ? 'FOUNDATION.md' : exists('CLAUDE.md') ? 'CLAUDE.md' : null;
     if (!shared) { plan.conflict.push('CLAUDE.md: none found in the client folder. Install instead of upgrading.'); continue; }
@@ -151,6 +176,7 @@ if (!apply) {
   process.exit(0);
 }
 for (const a of actions) a();
+if (inside(MANIFEST)) write(MANIFEST, JSON.stringify({ kit_version: (() => { try { return read(src, path.join('.claude', 'KIT_VERSION')).trim(); } catch { return 'unknown'; } })(), files: newManifest }, null, 2) + '\n');
 if (dreamPlanned) {
   const s = spawnSync(process.execPath, [path.join(dst, '.claude/hooks/dream.mjs'), '--schedule', '--if-not-off'], { cwd: dst, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dst } });
   console.log((s.stdout || s.stderr || '').trim());

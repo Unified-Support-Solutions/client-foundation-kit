@@ -213,6 +213,25 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   check('injection watch stays quiet on ordinary text', iw('The assistant manager sent the renewal summary on Friday.') === '');
 }
 
+// Installer: fingerprints keep a client's edits; symlinks out of the folder are refused (review 9, 10)
+{
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'foundation-inst-'));
+  const inst = path.join(root, '.claude/install.mjs');
+  const C = path.join(base, 'client');
+  spawnSync('node', [inst, C, '--apply', '--no-dream'], { encoding: 'utf8' });
+  check('install writes kit fingerprints', fs.existsSync(path.join(C, '.claude/kit-manifest.json')));
+  fs.appendFileSync(path.join(C, '.claude/hooks/guard.mjs'), '\n// client edit\n');
+  const NEW = path.join(base, 'newkit'); fs.cpSync(root, NEW, { recursive: true, filter: (f) => !f.includes(`${path.sep}.git${path.sep}`) && !f.includes(`${path.sep}.claude${path.sep}state`) });
+  fs.appendFileSync(path.join(NEW, '.claude/hooks/guard.mjs'), '\n// new kit\n'); fs.appendFileSync(path.join(NEW, '.claude/hooks/lib.mjs'), '\n// new kit\n');
+  spawnSync('node', [path.join(NEW, '.claude/install.mjs'), C, '--upgrade', '--apply', '--no-dream'], { encoding: 'utf8' });
+  check('upgrade keeps a client-edited kit file', /client edit/.test(fs.readFileSync(path.join(C, '.claude/hooks/guard.mjs'), 'utf8')));
+  check('upgrade replaces an untouched kit file', /new kit/.test(fs.readFileSync(path.join(C, '.claude/hooks/lib.mjs'), 'utf8')));
+  const OUT = path.join(base, 'outside'); fs.mkdirSync(OUT); const S = path.join(base, 'sym'); fs.mkdirSync(S); fs.symlinkSync(OUT, path.join(S, '.claude'));
+  spawnSync('node', [inst, S, '--apply', '--no-dream'], { encoding: 'utf8' });
+  check('install writes nothing through a symlink that leads outside the folder', fs.readdirSync(OUT).length === 0);
+  fs.rmSync(base, { recursive: true, force: true });
+}
+
 // Evals scorer
 {
   const { parseExpected, scoreEval } = await import('./lib.mjs');
