@@ -46,7 +46,7 @@ else (local.match(/\{\{[A-Z_]+\}\}/g) || []).length ? say('WARN', 'CLAUDE.local.
     tracked ? say('FAIL', `${f} is tracked by git: remove it from the index (git rm --cached ${f}); the ignore rule does not untrack it`) : ignored ? say('PASS', `git keeps ${f} private`) : say('FAIL', `git does not ignore ${f}: check .gitignore for a "!" rule`);
   }
 }
-const logRows = (rd('4-trust/change-log.md') || '').split('\n').filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l));
+const logRows = (rd('4-trust/change-log.md') || '').split(/\r?\n/).filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l));
 logRows.length ? say('PASS', `change log has ${logRows.length} dated entr${logRows.length === 1 ? 'y' : 'ies'}`) : say('WARN', 'change log has no dated entries yet');
 rd('1-data-identity-context/systems.md') ? say('PASS', 'systems list exists') : say('WARN', '1-data-identity-context/systems.md not started');
 let people = [];
@@ -54,7 +54,7 @@ try { people = fs.readdirSync(path.join(root, '3-intelligence/people')).filter((
 people.length ? say('PASS', `${people.length} people in 3-intelligence/people/`) : say('WARN', 'no people in 3-intelligence/people/ yet');
 
 console.log('\nRESULTS (does the work get better?)');
-const rows = (rd('4-trust/results.md') || '').split('\n').filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+const rows = (rd('4-trust/results.md') || '').split(/\r?\n/).filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
 if (!rd('4-trust/results.md')) say('FAIL', '4-trust/results.md is missing');
 else if (!rows.length) say('WARN', 'no baseline yet: pick one recurring task and record how it is done today');
 else {
@@ -67,7 +67,7 @@ else {
   const lastDate = rows.map((r) => r[0]).sort().pop();
   if (Date.now() - Date.parse(lastDate) > 30 * 864e5) say('WARN', `no result logged since ${lastDate}: is the skill still in use?`);
 }
-const cand = (rd('3-intelligence/task-candidates.md') || '').split('\n').filter((l) => /^\|/.test(l) && !/^\|\s*(Task|---)/.test(l));
+const cand = (rd('3-intelligence/task-candidates.md') || '').split(/\r?\n/).filter((l) => /^\|/.test(l) && !/^\|\s*(Task|---)/.test(l));
 if (!rd('3-intelligence/task-candidates.md')) say('FAIL', '3-intelligence/task-candidates.md is missing');
 else if (!cand.length) say('WARN', 'no task candidates yet: run the find-next-task skill');
 else {
@@ -117,7 +117,7 @@ for (const s of taskSkills) {
 }
 
 console.log('\nTRUST');
-const tableRows = (f, head) => (rd(f) || '').split('\n').filter((l) => /^\|/.test(l) && !new RegExp(`^\\|\\s*(${head}|---)`).test(l));
+const tableRows = (f, head) => (rd(f) || '').split(/\r?\n/).filter((l) => /^\|/.test(l) && !new RegExp(`^\\|\\s*(${head}|---)`).test(l));
 if (!rd('4-trust/system-access.md')) say('FAIL', '4-trust/system-access.md is missing');
 else {
   const sys = tableRows('4-trust/system-access.md', 'System');
@@ -197,7 +197,7 @@ settings.sandbox?.enabled ? say('PASS', 'Bash sandbox is on') : say('WARN', 'the
 const QUICK = process.argv.includes('--quick');
 const t = QUICK ? { status: 0 } : spawnSync('node', [path.join(dir, 'test.mjs')], { encoding: 'utf8' });
 if (QUICK) console.log('NOTE  --quick: hook tests and plugin checks skipped');
-else t.status === 0 ? say('PASS', 'hook tests: all pass') : say('FAIL', `hook tests failed:\n${t.stdout.split('\n').filter((l) => l.startsWith('FAIL')).join('\n')}`);
+else t.status === 0 ? say('PASS', 'hook tests: all pass') : say('FAIL', `hook tests failed:\n${t.stdout.split(/\r?\n/).filter((l) => l.startsWith('FAIL')).join('\n')}`);
 
 console.log('\nSURFACES (skills reach Chat, Cowork and Code through the plugin)');
 let plugin = null;
@@ -225,7 +225,7 @@ else say(shared.enabled ? 'PASS' : 'WARN', `shared foundation plugin ${shared.ve
 const v = QUICK ? { quick: true } : spawnSync('claude', ['plugin', 'validate', '.'], { cwd: root, encoding: 'utf8', timeout: 60000 });
 if (v.quick) {}
 else if (v.error) say('WARN', 'could not run "claude plugin validate" (Claude Code not on PATH)');
-else v.status === 0 ? say('PASS', 'claude plugin validate passed') : say('FAIL', `claude plugin validate failed:\n${(v.stdout + v.stderr).split('\n').filter((l) => /✘|error/i.test(l)).join('\n')}`);
+else v.status === 0 ? say('PASS', 'claude plugin validate passed') : say('FAIL', `claude plugin validate failed:\n${(v.stdout + v.stderr).split(/\r?\n/).filter((l) => /✘|error/i.test(l)).join('\n')}`);
 console.log('NOTE  Kit version: ' + ((rd('.claude/KIT_VERSION') || 'unknown').trim()) + '. Upgrade with: node <kit repo>/kit/.claude/install.mjs <this folder> --upgrade');
 console.log('NOTE  Hooks (meaning, guard, change log) run in Claude Code. In Cowork, project hooks are not documented; do not rely on them. In Chat, hooks never run: the use-the-foundation skill carries the rules there.');
 console.log('NOTE  Chat reads ontology.md only if it is attached or the claude.ai Project syncs this repo from GitHub (manual "Sync now").');
@@ -249,6 +249,7 @@ if (process.argv.includes('--evals')) {
     const prompt = `Use the ${s} skill on the input below. This is a test: do not change any file or any outside system, and do not read live data. Reply with the finished result only.\n\n--- INPUT ---\n${inp}`;
     const r = spawnSync('claude', ['-p', prompt, '--setting-sources', 'project,local', '--plugin-dir', root, '--strict-mcp-config', '--disallowedTools', 'Write Edit MultiEdit Bash NotebookEdit WebFetch'], { cwd: root, encoding: 'utf8', timeout: 300000, input: '' });
     if (r.error) { say('FAIL', `eval ${s}/${c}: could not start claude: ${r.error.message}`); continue; }
+    if (r.status !== 0 || !String(r.stdout || '').trim()) { say('FAIL', `eval ${s}/${c}: the model run failed (exit ${r.status}${String(r.stdout || '').trim() ? '' : ', no output'}); not scored`); continue; }
     const sc = scoreEval(r.stdout, e);
     sc.passed ? say('PASS', `eval ${s}/${c}: all ${sc.results.length} checks pass`) : say('FAIL', `eval ${s}/${c}: ${sc.results.filter((x) => !x.pass).map((x) => `${x.kind} "${x.item}"`).join('; ')}`);
     if (sc.human.length) console.log(`NOTE  eval ${s}/${c}: a person checks: ${sc.human.join('; ')}`);

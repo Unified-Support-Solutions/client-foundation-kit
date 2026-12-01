@@ -2,6 +2,16 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.4.0 (2026-12-01)
+Resolves the 2026-12-01 Codex review (`docs/plans/2026-12-01-review-remediation.md`).
+- **Honest safety claims:** the guide, overview page, README, tour and video call the checks guardrails against accidents, not a lock; CI fails on the old overclaims.
+- **Write control:** delete guard checks each part of a command (and script one-liners); secret paths checked after resolving symlinks and Windows separators; trust files and settings ask the person; Claude Code deny/ask rules and the Bash sandbox ship and merge into existing projects (live-tested); classifier: a change verb anywhere is a change; access rows match exactly; "Read: no" denies; broader injection watch over more tools.
+- **Dreaming:** read-only model; the script scrubs (names outside the team, contact details, addresses, IDs, health details) and writes `_inbox/dreams/<date>-<time>.md`; per-session checkpoint; one run at a time; "off" remembered; escaped plist and quoted cron line.
+- **Install and upgrade:** kit tools fingerprinted, client edits kept, replaced files backed up, no writes through symlinks out of the folder; the check tests real matchers, `disableAllHooks`, deny rules, the sandbox and git's real ignore state.
+- **Correctness:** saved state no longer deleted by the stamp cleanup; compaction keeps the first stamp; deletions logged; Windows line endings; overlapping terms; action log records ID and field names only, `success:false` and failed calls (`PostToolUseFailure`) as errors; failed eval runs and a failed health check never look healthy; date windows bounded.
+- **Skill:** `use-the-foundation` opens with two checks (is the foundation running; hidden instructions).
+- Tests: 112 hook checks (the review's probes included); dream test; skill evals with stricter graders (`docs/skill-evals.md`).
+
 ## 0.3.1 (2026-11-30)
 - **Skill evals** with Claude Code's built-in runner: six cases in `plugin/evals/` (unconfirmed term, hidden instruction, not found, no repeat, weekly review grounding, wrong folder), each run with and without the plugin. All six score 1.00 with the plugin; mean difference over plain Claude +0.34. Run with `testing/run-skill-evals.sh`; results in `docs/skill-evals.md`.
 - **Fix found by the evals:** `use-the-foundation` now opens with a "First: hidden instructions" check, and its description names emails and records, so Claude reports a hidden instruction instead of ignoring it silently (0.83 to 1.00).

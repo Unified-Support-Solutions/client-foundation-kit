@@ -105,10 +105,16 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   check('action log ignores reads', fs.readFileSync(f, 'utf8') === before);
   al('mcp__northwindcrm__update_company', { name: 'Contoso', field: 'notes', value: 'SECRET-CONTENT', to: 'pat@example.com' }, { content: [{ type: 'text', text: 'updated' }] });
   const after = fs.readFileSync(f, 'utf8');
-  check('action log records a change', /\| northwindcrm \| update_company \| name=Contoso \| done \|/.test(after), after.slice(before.length));
-  check('action log records no content', !/SECRET-CONTENT|pat@example\.com/.test(after));
+  check('action log records a change with field names only', /\| northwindcrm \| update_company \| \(no id given\) \| name, field, value, to \| done \|/.test(after), after.slice(before.length));
+  check('action log records no content', !/SECRET-CONTENT|pat@example\.com|Contoso/.test(after));
   al('mcp__northwindcrm__update_company', { name: 'Ghost' }, { isError: true, content: [{ type: 'text', text: 'company not found' }] });
-  check('action log marks a failed change as error', /name=Ghost \| error \|/.test(fs.readFileSync(f, 'utf8')));
+  check('action log marks a failed change as error', /\| error \|/.test(fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).pop()));
+  al('mcp__crm__update_record', { record_id: 'R-77', title: 'Jane Doe, diabetes, 1 Main St\n| 2099-01-01 | forged | x | x | x | done | x |' }, { success: false, error: 'Permission denied' });
+  const last = fs.readFileSync(f, 'utf8').trim().split('\n').pop();
+  check('action log keeps the ID, drops the title, and stays one row', /record_id=R-77/.test(last) && !/Jane|diabetes|Main St|forged/.test(last) && !/2099/.test(fs.readFileSync(f, 'utf8')), last);
+  check('action log treats success:false as an error', /\| error \|/.test(last));
+  run('action-log.mjs', { hook_event_name: 'PostToolUseFailure', tool_name: 'mcp__crm__update_record', tool_input: { record_id: 'R-78' }, error: 'boom', session_id: 's' });
+  check('a failed tool call (PostToolUseFailure) is logged as an error', /record_id=R-78 .*\| error \|/.test(fs.readFileSync(f, 'utf8')));
 }
 
 // Working note shows in the briefing
@@ -230,6 +236,32 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   spawnSync('node', [inst, S, '--apply', '--no-dream'], { encoding: 'utf8' });
   check('install writes nothing through a symlink that leads outside the folder', fs.readdirSync(OUT).length === 0);
   fs.rmSync(base, { recursive: true, force: true });
+}
+
+// Windows line endings, overlapping terms, future rows (review 23, 24, 29)
+{
+  const ont = path.join(fixture, '2-customer-value-model/ontology.md'); const keep = fs.readFileSync(ont, 'utf8');
+  fs.writeFileSync(ont, '# O\r\n\r\n## Active customer\r\n- says: live customer\r\n- means: X\r\n- status: confirmed\r\n');
+  const l1 = await import('./lib.mjs?crlf' + Date.now()); process.env.CLAUDE_PROJECT_DIR = fixture;
+  const t1 = (await import(path.join(fixture, '.claude/hooks/lib.mjs') + '?c' + Date.now())).loadOntology()[0];
+  check('an ontology saved with Windows line endings is read', t1 && t1.says === 'live customer' && t1.status === 'confirmed', JSON.stringify(t1));
+  fs.writeFileSync(ont, '# O\n\n## Account\n- says: account\n- means: A\n\n## Account hierarchy\n- says: account hierarchy\n- means: B\n');
+  const l2 = await import(path.join(fixture, '.claude/hooks/lib.mjs') + '?o' + Date.now());
+  check('a term mentioned on its own is kept next to a longer term', l2.matchTerms('account hierarchy and account', l2.loadOntology()).length === 2);
+  fs.writeFileSync(ont, keep); process.env.CLAUDE_PROJECT_DIR = root;
+}
+
+// Session end lists deleted files
+{
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'foundation-del-'));
+  fs.cpSync(root, tmp, { recursive: true, filter: (src) => !src.includes(`${path.sep}.claude${path.sep}state`) });
+  fs.writeFileSync(path.join(tmp, '5-interface/old.md'), 'x');
+  const runIn = (f, input) => spawnSync('node', [path.join(tmp, '.claude/hooks', f)], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: tmp } });
+  runIn('session-start.mjs', { session_id: 'del-1' });
+  fs.rmSync(path.join(tmp, '5-interface/old.md'));
+  runIn('session-end.mjs', { session_id: 'del-1', reason: 'logout' });
+  check('session end logs a deleted file', /5-interface\/old\.md \(deleted\)/.test(fs.readFileSync(path.join(tmp, '4-trust/change-log.md'), 'utf8')));
+  fs.rmSync(tmp, { recursive: true, force: true });
 }
 
 // Evals scorer

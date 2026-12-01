@@ -13,7 +13,7 @@ The questions as they were put:
 
 ---
 
-## Phase 0. Make the claims true, and stop the data loss (no decisions needed)
+## Phase 0. Make the claims true, and stop the data loss (no decisions needed) (**done**, v0.4.0)
 
 | Item | Findings | Change | Ready when |
 |---|---|---|---|
@@ -21,7 +21,7 @@ The questions as they were put:
 | 0.2 Stop deleting saved state | 17 | `stampSession` cleans only session stamp files (`<session-id>.json`), never `dream-last.json`, `working.md`, eval answers or logs | Test: old `dream-last.json` and `working.md` survive a session start |
 | 0.3 Setup prompt catches up | 27 | Step 2 names the shared `find-next-task` skill (from the plugin); existing-project setup fills `FOUNDATION.md`; the unzip route runs `node .claude/hooks/dream.mjs --schedule` at the end (dreaming is on at install, as ruled) | Read-through against the code; the CI grep finds no `3-intelligence/skills/find-next-task` reference |
 
-## Phase 1. Control writes
+## Phase 1. Control writes (**done**, v0.4.0)
 
 | Item | Findings | Change | Ready when |
 |---|---|---|---|
@@ -33,7 +33,7 @@ The questions as they were put:
 | 1.6 Exact access rows, and "Read: no" | 5 | Match the connector name exactly (after normalising `claude_ai_` prefixes), not as a substring. Check reads against the table too: `Read: no` denies | `unlisted_crm_archive` asks; `crm` with `Read: no` denies a search |
 | 1.7 Injection watch | 16 | Broaden the patterns (addressed to Claude/assistant/AI plus any imperative verb; "modify", "allow", "permit"); scan the first and last 100,000 characters; add Bash, Grep and WebSearch to the matcher | The review's sentence is flagged; normal text stays quiet |
 
-## Phase 2. Lock down dreaming (decision 3)
+## Phase 2. Lock down dreaming (decision 3) (**done**, v0.4.0)
 
 | Item | Findings | Change | Ready when |
 |---|---|---|---|
@@ -45,7 +45,7 @@ The questions as they were put:
 | 2.6 Remember "off" | 21 | `--unschedule` writes `dream-off.json`; install and upgrade respect it; `--status` checks the real scheduler, not just the file | Upgrade after `--unschedule` does not schedule |
 | 2.7 Safe scheduling | 12, 22 | Escape XML in the plist; quote the folder path and `PATH` for cron with single quotes and escaped quotes; check the scheduler's exit codes; the job ID uses the folder's real path | Unit tests with a folder named `ACME & Sons` and `$(id)`: the plist parses (`plutil -lint`) and the cron line runs no substitution (checked with `sh -n` and a dry expansion) |
 
-## Phase 3. Protect client files on install and upgrade
+## Phase 3. Protect client files on install and upgrade (**done**, v0.4.0)
 
 | Item | Findings | Change | Ready when |
 |---|---|---|---|
@@ -53,7 +53,7 @@ The questions as they were put:
 | 3.2 Stay inside the folder | 10 | Resolve real paths; refuse to write through a symlink that leads outside the target folder | Test: `.claude` symlinked outside; the installer refuses and changes nothing |
 | 3.3 The check tests what really runs | 11, 13 | Check each hook's event **and matcher** against the kit's; flag `disableAllHooks`; use `git check-ignore` for `CLAUDE.local.md` and `.claude/state/`, and `git ls-files` for files already tracked | The review's broken settings (matcher "Read" on the guard, `disableAllHooks`, `!CLAUDE.local.md`) each produce a FAIL |
 
-## Phase 4. Correctness and honest tests
+## Phase 4. Correctness and honest tests (**done**, v0.4.0)
 
 | Item | Findings | Change | Ready when |
 |---|---|---|---|

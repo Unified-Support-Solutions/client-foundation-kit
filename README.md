@@ -4,7 +4,7 @@ A working foundation for a client who uses Claude: their folder in the five laye
 
 **How it grows:** start with one task the client does again and again. Record how it is done today (the baseline), build only the context that task needs, run it once for real, and measure the result. Later tasks fill the other layers. The value is a practice that gets measurably better, not the folders themselves.
 
-**Version:** 0.3.1 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
+**Version:** 0.4.0 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
 
 **Repo:** private, `Unified-Support-Solutions/client-foundation-kit`. Local clone in MainBrain: `.products/client-foundation-kit/` (MainBrain's git ignores it; this repo records it).
 
@@ -81,7 +81,7 @@ client-foundation-kit/
 | Before an action | `guard.mjs` | Blocks saving secrets and deleting files |
 | Before a connected-app action | `system-guard.mjs` | Reads pass; a change is blocked, asked or allowed per `system-access.md`. Unknown actions ask |
 | After a read | `injection-watch.mjs` | Flags instruction-like text inside what Claude read (files, web pages, connected apps) |
-| After a connected-app change | `action-log.mjs` | Records the change in `4-trust/actions.md` (app, action, record, result; never content), so a resumed session does not repeat it |
+| After a connected-app change, or a failed one | `action-log.mjs` (PostToolUse and PostToolUseFailure) | Records it in `4-trust/actions.md`: app, action, the record's ID, the names of the fields changed, done or error. Never a name, title or value |
 | Nightly, 02:00 | `dream.mjs` (scheduled) | Reads recent sessions (redacted) and writes improvement proposals to `_inbox/dreams/` |
 | Session end | `session-end.mjs` | Writes the files the session changed, and who changed them, into the change log |
 

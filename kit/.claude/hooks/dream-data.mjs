@@ -49,7 +49,7 @@ export function personNames(text, team = []) {
 
 export function extractSession(file) {
   const turns = [];
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
     if (!line.trim()) continue;
     let d; try { d = JSON.parse(line); } catch { continue; }
     if (d.type !== 'user' && d.type !== 'assistant') continue;

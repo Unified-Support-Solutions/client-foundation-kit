@@ -7,7 +7,7 @@ stampSession(readStdin().session_id);
 
 function resultsLine() {
   let rows = [];
-  try { rows = fs.readFileSync(path.join(ROOT, '4-trust/results.md'), 'utf8').split('\n').filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l)); } catch {}
+  try { rows = fs.readFileSync(path.join(ROOT, '4-trust/results.md'), 'utf8').split(/\r?\n/).filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l)); } catch {}
   if (!rows.length) return 'Results: no baseline yet. If the user has no task in mind, use the find-next-task skill to choose one.';
   return `Results (4-trust/results.md), latest:\n${rows.slice(-2).join('\n')}`;
 }
@@ -26,7 +26,7 @@ function workingLine() {
     const p = path.join(ROOT, '.claude/state/working.md');
     const st = fs.statSync(p); const txt = fs.readFileSync(p, 'utf8').trim();
     if (!txt || Date.now() - st.mtimeMs > 2 * 864e5) return '';
-    return `Work in progress (.claude/state/working.md):\n${txt.split('\n').slice(0, 6).join('\n').slice(0, 400)}\nAsk the user whether to continue it.`;
+    return `Work in progress (.claude/state/working.md):\n${txt.split(/\r?\n/).slice(0, 6).join('\n').slice(0, 400)}\nAsk the user whether to continue it.`;
   } catch { return ''; }
 }
 

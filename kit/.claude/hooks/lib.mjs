@@ -18,7 +18,7 @@ export function emit(event, text) {
 export function loadOntology() {
   const terms = [];
   let cur = null;
-  for (const line of rd('2-customer-value-model/ontology.md').split('\n')) {
+  for (const line of rd('2-customer-value-model/ontology.md').split(/\r?\n/)) {
     const h = line.match(/^##\s+(.+?)\s*$/);
     if (h) { cur = { term: h[1] }; terms.push(cur); continue; }
     const f = cur && line.match(/^-\s*(says|means|kind|values|not|lives in|owner|related|status|checked|source):\s*(.*)$/i);
@@ -40,25 +40,19 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function matchTerms(prompt, terms, max = 6) {
   const text = String(prompt);
   const lower = text.toLowerCase();
-  const hits = [];
+  const spans = [];
   for (const t of terms) {
-    let best = null;
     for (const k of t.keys) {
       const ac = isAcronym(k);
       const re = new RegExp(`(^|[^A-Za-z0-9])(${esc(k)}(?:s|es)?)(?=[^A-Za-z0-9]|$)`, ac ? 'g' : 'gi');
-      for (const m of (ac ? text : lower).matchAll(re)) {
-        const start = m.index + m[1].length, end = start + m[2].length;
-        if (!best || end - start > best.end - best.start) best = { start, end };
-      }
+      for (const m of (ac ? text : lower).matchAll(re)) { const start = m.index + m[1].length; spans.push({ t, start, end: start + m[2].length }); }
     }
-    if (best) hits.push({ t, ...best });
   }
-  hits.sort((x, y) => (y.end - y.start) - (x.end - x.start));
-  const kept = [];
-  for (const h of hits) {
-    if (!kept.some((k) => h.start >= k.start && h.end <= k.end && (h.end - h.start) < (k.end - k.start))) kept.push(h);
-  }
-  return kept.slice(0, max).map((h) => h.t);
+  // A span is dropped only when a longer span covers it; a term counts if any of its spans survive.
+  const kept = spans.filter((s) => !spans.some((o) => o !== s && o.start <= s.start && o.end >= s.end && (o.end - o.start) > (s.end - s.start)));
+  const seen = new Set(), out = [];
+  for (const s of kept.sort((x, y) => (y.end - y.start) - (x.end - x.start))) if (!seen.has(s.t)) { seen.add(s.t); out.push(s.t); }
+  return out.slice(0, max);
 }
 
 export function describe(t) {
@@ -85,7 +79,7 @@ export function lintOntology(src) {
     }
   }
   let inTerm = false;
-  for (const line of (src ?? rd('2-customer-value-model/ontology.md')).split('\n')) {
+  for (const line of (src ?? rd('2-customer-value-model/ontology.md')).split(/\r?\n/)) {
     if (/^##\s/.test(line)) { inTerm = true; continue; }
     if (!inTerm || !line.trim()) continue;
     const lab = line.match(/^-\s*([^:]+):/);
@@ -107,7 +101,7 @@ export function skillsIndex() {
 }
 
 export function changeLogTail(n = 5) {
-  return rd('4-trust/change-log.md').split('\n').filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l)).slice(-n);
+  return rd('4-trust/change-log.md').split(/\r?\n/).filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l)).slice(-n);
 }
 
 export function toConfirmCount() {
@@ -138,32 +132,38 @@ export function stampSession(id) {
     }
   } catch {}
   // Keep the first start time if this session was already stamped (compaction or resume).
-  try { const p = path.join(STAMPS(), `${id}.json`); if (!fs.existsSync(p)) fs.writeFileSync(p, JSON.stringify({ started: Date.now() })); } catch {}
+  try { const p = path.join(STAMPS(), `${id}.json`); if (!fs.existsSync(p)) fs.writeFileSync(p, JSON.stringify({ started: Date.now(), files: listFiles() })); } catch {}
 }
 export function readStamp(id) {
   try { return JSON.parse(fs.readFileSync(path.join(STAMPS(), `${id}.json`), 'utf8')).started; } catch { return null; }
 }
+export function readStampFiles(id) {
+  try { return JSON.parse(fs.readFileSync(path.join(STAMPS(), `${id}.json`), 'utf8')).files || null; } catch { return null; }
+}
 export function clearStamp(id) { try { fs.unlinkSync(path.join(STAMPS(), `${id}.json`)); } catch {} }
 
-// Files under the foundation changed since a time. Skips dot folders and node_modules.
-export function changedSince(ms) {
+// Files in the foundation (forward slashes on every system), skipping dot folders and node_modules.
+export function listFiles() {
   const out = [];
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       if (e.name.startsWith('.') || e.name === 'node_modules') continue;
       const p = path.join(d, e.name);
-      if (e.isDirectory()) walk(p);
-      else if (fs.statSync(p).mtimeMs > ms) out.push(path.relative(ROOT, p));
+      if (e.isDirectory()) walk(p); else out.push(path.relative(ROOT, p).split(path.sep).join('/'));
     }
   };
   try { walk(ROOT); } catch {}
-  return out.filter((f) => f !== '4-trust/change-log.md');
+  return out;
+}
+// Files changed since a time (forward slashes), excluding the change log itself.
+export function changedSince(ms) {
+  return listFiles().filter((f) => { try { return fs.statSync(path.join(ROOT, f)).mtimeMs > ms; } catch { return false; } }).filter((f) => f !== '4-trust/change-log.md');
 }
 
 export function appendChangeLog(what, who) {
   const p = path.join(ROOT, '4-trust/change-log.md');
   const date = new Date().toISOString().slice(0, 10);
-  try { fs.appendFileSync(p, `| ${date} | ${what.replace(/\|/g, '/')} | ${who} |\n`); } catch {}
+  try { fs.appendFileSync(p, `| ${date} | ${what.replace(/[|\r\n]/g, ' ')} | ${String(who).replace(/[|\r\n]/g, ' ')} |\n`); } catch (e) { process.stderr.write(`could not write the change log: ${e.message}\n`); }
 }
 
 // Evals: each task skill can hold evals/<case>/input.md and evals/<case>/expected.md.
