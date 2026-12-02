@@ -122,8 +122,16 @@ for (const rel of files) {
       const extra = mine.filter((r) => !have.has(r));
       if (extra.length) { theirs.permissions[k] = [...(theirs.permissions[k] || []), ...extra]; added.push(`${extra.length} ${k} rule(s)`); }
     }
-    // Sandbox: add the kit's only if they have none; never change theirs.
+    // Sandbox: add the kit's if they have none; if they have one, add the kit's protected paths to it
+    // (denyWrite / denyRead), and never change the rest of theirs.
     if (ours.sandbox && !theirs.sandbox) { theirs.sandbox = ours.sandbox; added.push('the Bash sandbox'); }
+    else if (ours.sandbox && theirs.sandbox) {
+      for (const k of ['denyWrite', 'denyRead']) {
+        const mine = ours.sandbox.filesystem?.[k] || []; theirs.sandbox.filesystem = theirs.sandbox.filesystem || {};
+        const have = new Set(theirs.sandbox.filesystem[k] || []); const extra = mine.filter((x) => !have.has(x));
+        if (extra.length) { theirs.sandbox.filesystem[k] = [...(theirs.sandbox.filesystem[k] || []), ...extra]; added.push(`${extra.length} sandbox ${k} path(s)`); }
+      }
+    }
     else if (ours.sandbox && theirs.sandbox && theirs.sandbox.enabled === false) plan.conflict.push(`${rel}: your settings turn the Bash sandbox off. The kit recommends it on; left as yours.`);
     if (added.length) { plan.merge.push(`${rel}: add ${added.join(', ')}; existing settings stay`); actions.push(() => write(rel, JSON.stringify(theirs, null, 2) + '\n')); }
     else plan.keep.push(`${rel} (foundation hooks, rules and sandbox already present)`);

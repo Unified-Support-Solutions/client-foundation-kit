@@ -194,6 +194,12 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   for (const c of ['ls -la', 'git status', 'node .claude/hooks/check.mjs', 'grep -rn rm notes.md', 'echo "remember to rm later" > _inbox/note.md', 'mv draft.md _inbox/draft.md'])
     check(`guard allows ordinary work: ${JSON.stringify(c)}`, bash(c) === 'allow', bash(c));
   check('guard allows a normal file write', write('2-customer-value-model/ontology.md') === 'allow');
+  check('guard reads a quoted redirect target (printf x >"4-trust/system-access.md")', bash('printf x >"4-trust/system-access.md"') === 'ask', bash('printf x >"4-trust/system-access.md"'));
+  const ps = (c) => decide({ tool_name: 'PowerShell', tool_input: { command: c } });
+  check('guard handles the PowerShell tool: Remove-Item is stopped', ps('Remove-Item notes.md') === 'block', ps('Remove-Item notes.md'));
+  check('guard handles the PowerShell tool: Set-Content on a trust file asks', ps('Set-Content -Path 4-trust/system-access.md -Value x') === 'ask', ps('Set-Content -Path 4-trust/system-access.md -Value x'));
+  const sbx = JSON.parse(fs.readFileSync(path.join(root, '.claude/settings.json'), 'utf8')).sandbox?.filesystem?.denyWrite || [];
+  check('the sandbox denies shell writes to every trust file', ['./4-trust/system-access.md', './4-trust/decisions.md', './4-trust/actions.md', './.claude/settings.json', './.claude/hooks'].every((p) => sbx.includes(p)));
   // a symlink with a harmless name that points at a secret
   fs.writeFileSync(path.join(fixture, '.env'), 'X=1'); try { fs.symlinkSync(path.join(fixture, '.env'), path.join(fixture, 'notes-link.md')); } catch {}
   check('guard stops a harmless-looking symlink to a secret', write('notes-link.md') === 'block', write('notes-link.md'));

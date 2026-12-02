@@ -4,6 +4,8 @@ Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Cl
 
 ## 0.4.0 (2026-12-01)
 Resolves the 2026-12-01 Codex review (`docs/plans/2026-12-01-review-remediation.md`).
+
+> **Overstated, per the 2026-12-02 re-review (fixed in 0.5.0):** shell commands (Python, Node, `printf >`, PowerShell) could still write trust files and delete files; older installs without fingerprints lost client edits on upgrade; dangling symlinks and backup paths could write outside the folder; the dream scrub missed accented names, some health words, passwords and non-ASCII digits; free text could pass as a record ID; two dream runs could still overlap. See `docs/plans/2026-12-02-rereview-remediation.md`.
 - **Honest safety claims:** the guide, overview page, README, tour and video call the checks guardrails against accidents, not a lock; CI fails on the old overclaims.
 - **Write control:** delete guard checks each part of a command (and script one-liners); secret paths checked after resolving symlinks and Windows separators; trust files and settings ask the person; Claude Code deny/ask rules and the Bash sandbox ship and merge into existing projects (live-tested); classifier: a change verb anywhere is a change; access rows match exactly; "Read: no" denies; broader injection watch over more tools.
 - **Dreaming:** read-only model; the script scrubs (names outside the team, contact details, addresses, IDs, health details) and writes `_inbox/dreams/<date>-<time>.md`; per-session checkpoint; one run at a time; "off" remembered; escaped plist and quoted cron line.

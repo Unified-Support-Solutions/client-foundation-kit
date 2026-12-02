@@ -1,4 +1,7 @@
-// PreToolUse: Layer 4 Safety. A guardrail against common mistakes, not a security boundary:
+// PreToolUse: Layer 4 Safety. A guardrail against common mistakes, not a security boundary.
+// Trust files are protected for shell commands by the sandbox (sandbox.filesystem.denyWrite), not by
+// these patterns. Deletes inside the folder are caught only in common forms; git history is the net.
+// Original note:
 // Claude Code's own permission rules (settings.json) and its Bash sandbox are the stronger layer,
 // and git history is the safety net.
 //  - blocks saving secrets (by real path, after resolving symlinks and Windows separators)
@@ -28,12 +31,12 @@ if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool_name)) {
   if (trustFile(p)) ask(`This changes ${norm(p)}, a trust file. Approve only if you want this change to your rules or records.`);
   process.exit(0);
 }
-if (tool_name !== 'Bash') process.exit(0);
+if (tool_name !== 'Bash' && tool_name !== 'PowerShell') process.exit(0);
 
 const cmd = String(tool_input.command || '');
 // Split into parts at new lines, ;, &&, ||, |, and inside $( ) and backticks.
 const parts = cmd.replace(/\$\(|`/g, '\n').split(/\n|;|&&|\|\||\|/).map((s) => s.trim()).filter(Boolean);
-const DELETERS = new Set(['rm', 'rmdir', 'unlink', 'shred', 'srm', 'trash', 'del', 'erase', 'rd', 'remove-item']);
+const DELETERS = new Set(['rm', 'rmdir', 'unlink', 'shred', 'srm', 'trash', 'del', 'erase', 'rd', 'remove-item', 'ri', 'clear-content']);
 const INTERP = /^(python[0-9.]*|node|perl|ruby|php|deno|bun|osascript|pwsh|powershell)$/;
 const DELETE_API = /os\.(remove|unlink|rmdir)|shutil\.rmtree|\.unlink\(|unlinkSync|rmSync|rmdirSync|fs\.rm\b|File\.delete|FileUtils\.rm|Remove-Item|\bunlink\b|pathlib.*unlink/i;
 // A script one-liner (python -c, node -e…) that deletes: check the whole command, since the script
@@ -49,7 +52,8 @@ for (const part of parts) {
   if (first === 'git' && /^(rm|clean)$/.test(words[i + 1] || '')) block('deleting is not allowed. Move the file to _inbox/ and tell the user.');
   if (first === 'find' && /\s-(delete|exec\s+(\S*\/)?rm|execdir\s+(\S*\/)?rm|ok\s+(\S*\/)?rm)\b/.test(' ' + part)) block('deleting is not allowed. Move the file to _inbox/ and tell the user.');
   // Writing secrets or trust files from the shell.
-  const targets = [...part.matchAll(/>>?\s*([^\s;&|]+)/g)].map((m) => m[1]);
+  const targets = [...part.matchAll(/>>?\s*("[^"]+"|'[^']+'|[^\s;&|]+)/g)].map((m) => m[1].replace(/^["']|["']$/g, ''));
+  if (/^(set-content|add-content|out-file|copy-item|move-item|new-item)$/.test(first)) { const pi = words.findIndex((w) => /^-(path|literalpath|destination|filepath)$/i.test(w)); targets.push(pi >= 0 ? words[pi + 1] : words[i + 1]); }
   if (first === 'tee' || first === 'cp' || first === 'mv' || first === 'install' || first === 'ln') targets.push(words[words.length - 1]);
   if (first === 'sed' && words.includes('-i')) targets.push(words[words.length - 1]);
   for (const t of targets) {

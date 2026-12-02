@@ -41,6 +41,18 @@
       "denyRead": [
         "./.env",
         "./.env.*"
+      ],
+      "denyWrite": [
+        "./4-trust/system-access.md",
+        "./4-trust/decisions.md",
+        "./4-trust/actions.md",
+        "./4-trust/read-operations.md",
+        "./4-trust/dreaming.md",
+        "./.claude/settings.json",
+        "./.claude/settings.local.json",
+        "./.claude/hooks",
+        "./.claude/install.mjs",
+        "./.claude/kit-manifest.json"
       ]
     },
     "network": {
@@ -87,7 +99,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
