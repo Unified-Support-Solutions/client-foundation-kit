@@ -140,7 +140,8 @@ export function readStamp(id) {
 export function readStampFiles(id) {
   try { return JSON.parse(fs.readFileSync(path.join(STAMPS(), `${id}.json`), 'utf8')).files || null; } catch { return null; }
 }
-export function clearStamp(id) { try { fs.unlinkSync(path.join(STAMPS(), `${id}.json`)); } catch {} }
+export function clearStamp(id) { for (const ext of ['.json', '.touched']) { try { fs.unlinkSync(path.join(STAMPS(), `${id}${ext}`)); } catch {} } }
+export function readTouched(id) { try { return [...new Set(fs.readFileSync(path.join(STAMPS(), `${id}.touched`), 'utf8').split(/\r?\n/).filter(Boolean))]; } catch { return []; } }
 
 // Files in the foundation (forward slashes on every system), skipping dot folders and node_modules.
 export function listFiles() {
@@ -155,9 +156,16 @@ export function listFiles() {
   try { walk(ROOT); } catch {}
   return out;
 }
-// Files changed since a time (forward slashes), excluding the change log itself.
-export function changedSince(ms) {
-  return listFiles().filter((f) => { try { return fs.statSync(path.join(ROOT, f)).mtimeMs > ms; } catch { return false; } }).filter((f) => f !== '4-trust/change-log.md');
+// Configuration the change log should also watch, although it lives in a dot folder.
+export function configFiles() {
+  const out = [];
+  for (const f of ['.claude/settings.json', '.claude/settings.local.json', '.claude/install.mjs']) if (fs.existsSync(path.join(ROOT, f))) out.push(f);
+  try { for (const f of fs.readdirSync(path.join(ROOT, '.claude/hooks'))) out.push(`.claude/hooks/${f}`); } catch {}
+  return out;
+}
+// Files changed since a time (forward slashes), excluding the change log itself. Takes one inventory.
+export function changedSince(ms, inventory = [...listFiles(), ...configFiles()]) {
+  return inventory.filter((f) => { try { return fs.statSync(path.join(ROOT, f)).mtimeMs > ms; } catch { return false; } }).filter((f) => f !== '4-trust/change-log.md');
 }
 
 export function appendChangeLog(what, who) {

@@ -174,21 +174,28 @@ say(conf ? 'PASS' : 'WARN', `${conf} of ${terms.length} terms confirmed by their
 console.log('\nHOOKS');
 let settings = {};
 try { settings = JSON.parse(rd('.claude/settings.json')); say('PASS', '.claude/settings.json is valid'); } catch { say('FAIL', '.claude/settings.json is missing or not valid JSON'); }
-// Each hook must be registered for the right event AND the right matcher, or it never fires.
+// Each hook must be registered as a real command for the right event, with a matcher that Claude Code
+// (which reads it as a regular expression over tool names) would actually match for every tool it must cover.
+const MCP = 'mcp__crm__update_record';
 const EXPECT = [
   ['SessionStart', 'session-start.mjs', null], ['UserPromptSubmit', 'prompt-meaning.mjs', null], ['SubagentStart', 'subagent-start.mjs', null],
-  ['PreToolUse', 'guard.mjs', ['Write', 'Edit', 'MultiEdit', 'Bash']], ['PreToolUse', 'system-guard.mjs', ['mcp__']],
-  ['PostToolUse', 'injection-watch.mjs', ['Read', 'WebFetch', 'mcp__']], ['PostToolUse', 'action-log.mjs', ['mcp__']], ['SessionEnd', 'session-end.mjs', null],
+  ['PreToolUse', 'guard.mjs', ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash']], ['PreToolUse', 'system-guard.mjs', [MCP]],
+  ['PostToolUse', 'injection-watch.mjs', ['Read', 'WebFetch', MCP]], ['PostToolUse', 'action-log.mjs', [MCP]], ['PostToolUseFailure', 'action-log.mjs', [MCP]],
+  ['PostToolUse', 'session-track.mjs', ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']], ['SessionEnd', 'session-end.mjs', null],
 ];
-if (settings.disableAllHooks) say('FAIL', 'settings.json has "disableAllHooks": no foundation hook runs');
+const matches = (matcher, tool) => { if (!matcher || matcher === '*') return true; try { return new RegExp(`^(?:${matcher})$`).test(tool); } catch { return false; } };
+const realCommand = (h, file) => h && h.type === 'command' && new RegExp(`^node\\s+"?\\$CLAUDE_PROJECT_DIR/\\.claude/hooks/${file.replace('.', '\\.')}"?\\s*$`).test(String(h.command || '').trim());
+for (const [f, where] of [['settings.json', 'project'], ['settings.local.json', 'local']]) {
+  let st = {}; try { st = JSON.parse(rd(`.claude/${f}`) || '{}'); } catch {}
+  if (st.disableAllHooks) say('FAIL', `${where} settings (.claude/${f}) set "disableAllHooks": no foundation hook runs`);
+}
+try { const u = JSON.parse(fs.readFileSync(path.join(process.env.HOME || '', '.claude/settings.json'), 'utf8')); if (u.disableAllHooks) say('FAIL', 'your user settings (~/.claude/settings.json) set "disableAllHooks": no foundation hook runs'); } catch {}
 for (const [ev, file, needs] of EXPECT) {
-  const groups = (settings.hooks?.[ev] || []).filter((g) => JSON.stringify(g.hooks || []).includes('/' + file));
-  const exists = fs.existsSync(path.join(dir, file));
-  if (!exists) { say('FAIL', `${ev} -> ${file}: file is missing`); continue; }
-  if (!groups.length) { say('FAIL', `${ev} -> ${file} is not registered in settings.json`); continue; }
-  const matcher = groups.map((g) => g.matcher || '').join('|');
-  const missing = (needs || []).filter((n) => !matcher.split('|').some((m) => m === n || m.startsWith(n) || m === '*' || m === '.*'));
-  missing.length ? say('FAIL', `${ev} -> ${file} is registered, but its matcher "${matcher}" does not cover ${missing.join(', ')}: it will not fire for those`) : say('PASS', `${ev} -> ${file}`);
+  if (!fs.existsSync(path.join(dir, file))) { say('FAIL', `${ev} -> ${file}: file is missing`); continue; }
+  const groups = (settings.hooks?.[ev] || []).filter((g) => (g.hooks || []).some((h) => realCommand(h, file)));
+  if (!groups.length) { say('FAIL', `${ev} -> ${file} is not registered as a command that runs it`); continue; }
+  const missing = (needs || []).filter((tool) => !groups.some((g) => matches(g.matcher, tool)));
+  missing.length ? say('FAIL', `${ev} -> ${file} is registered, but its matcher does not match ${missing.join(', ')}: it will not fire for those`) : say('PASS', `${ev} -> ${file}`);
 }
 const perms = settings.permissions || {};
 const denies = (perms.deny || []).join(' ');

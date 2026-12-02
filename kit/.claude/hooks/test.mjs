@@ -341,6 +341,35 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   for (const p of [D, TR, FB]) fs.rmSync(p, { recursive: true, force: true });
 }
 
+// The check evaluates matchers and commands as Claude Code does; the session log is per session (findings 13, 17)
+{
+  const W = fs.mkdtempSync(path.join(os.tmpdir(), 'ck-')); fs.cpSync(fixture, W, { recursive: true, filter: (f) => !f.includes(`${path.sep}.claude${path.sep}state`) });
+  const sp = path.join(W, '.claude/settings.json'); const orig = fs.readFileSync(sp, 'utf8');
+  const ck = () => spawnSync('node', [path.join(W, '.claude/hooks/check.mjs'), '--quick'], { encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: W } }).stdout;
+  const st = JSON.parse(orig); for (const g of st.hooks.PreToolUse) if (JSON.stringify(g).includes('/guard.mjs')) g.matcher = 'WriteNever|EditNever|MultiEditNever|BashNever';
+  fs.writeFileSync(sp, JSON.stringify(st));
+  check('the check fails a matcher that names the tools but matches none of them', /FAIL\s+PreToolUse -> guard\.mjs is registered, but its matcher does not match/.test(ck()));
+  const st2 = JSON.parse(orig); for (const g of st2.hooks.PreToolUse) for (const h of g.hooks) if (h.command.includes('/guard.mjs')) h.command = 'echo .claude/hooks/guard.mjs';
+  fs.writeFileSync(sp, JSON.stringify(st2));
+  check('the check fails a registration that only mentions the file', /FAIL\s+PreToolUse -> guard\.mjs is not registered as a command/.test(ck()));
+  fs.writeFileSync(sp, orig); fs.writeFileSync(path.join(W, '.claude/settings.local.json'), '{"disableAllHooks": true}');
+  check('the check reads disableAllHooks from local settings', /FAIL\s+local settings .*disableAllHooks/.test(ck()));
+  fs.rmSync(path.join(W, '.claude/settings.local.json'));
+  // two overlapping sessions: each logs its own Edits
+  const runIn = (f, input) => spawnSync('node', [path.join(W, '.claude/hooks', f)], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: W } });
+  runIn('session-start.mjs', { session_id: 'A1' }); runIn('session-start.mjs', { session_id: 'B1' });
+  fs.writeFileSync(path.join(W, '5-interface/a.md'), 'a'); runIn('session-track.mjs', { session_id: 'A1', tool_name: 'Write', tool_input: { file_path: path.join(W, '5-interface/a.md') } });
+  fs.writeFileSync(path.join(W, '5-interface/b.md'), 'b'); runIn('session-track.mjs', { session_id: 'B1', tool_name: 'Write', tool_input: { file_path: path.join(W, '5-interface/b.md') } });
+  runIn('session-end.mjs', { session_id: 'A1' });
+  const rowA = fs.readFileSync(path.join(W, '4-trust/change-log.md'), 'utf8').trim().split('\n').pop();
+  check("session A's log line names its own edit, and B's only as found by time", /5-interface\/a\.md(?! \(by time\))/.test(rowA) && !/5-interface\/b\.md(?! \(by time\))/.test(rowA), rowA);
+  runIn('session-start.mjs', { session_id: 'C1' });
+  const sj = JSON.parse(fs.readFileSync(sp, 'utf8')); sj.note = 'changed'; fs.writeFileSync(sp, JSON.stringify(sj, null, 2));
+  runIn('session-end.mjs', { session_id: 'C1' });
+  check('a change to the foundation settings appears in the change log', /\.claude\/settings\.json/.test(fs.readFileSync(path.join(W, '4-trust/change-log.md'), 'utf8').trim().split('\n').pop()));
+  fs.rmSync(W, { recursive: true, force: true });
+}
+
 // Evals scorer
 {
   const { parseExpected, scoreEval } = await import('./lib.mjs');
