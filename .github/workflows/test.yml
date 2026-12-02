@@ -5,10 +5,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
       - name: Hook tests
         run: node kit/.claude/hooks/test.mjs
+      - name: Installer and upgrade tests
+        run: node testing/installer-test.mjs
       - name: Install Claude Code (for plugin validation only; no login needed)
         run: npm install -g @anthropic-ai/claude-code
       - name: Validate the shared plugin and marketplace

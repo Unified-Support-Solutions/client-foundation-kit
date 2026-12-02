@@ -59,19 +59,32 @@ const read = (base, rel) => fs.readFileSync(path.join(base, rel), 'utf8');
 // The target folder itself may be new; its nearest existing parent decides where it really is.
 const realOf = (p) => { let q = p; const tail = []; while (!fs.existsSync(q) && q !== path.dirname(q)) { tail.unshift(path.basename(q)); q = path.dirname(q); } return path.join(fs.realpathSync(q), ...tail); };
 const dstReal = realOf(dst);
-const inside = (rel) => {
+// Every write goes through safe(): no symlink anywhere on the path below the target folder (dangling
+// links included, checked with lstat), and the path must resolve inside the folder. Checked when the
+// plan is made and again immediately before each write.
+const safe = (rel) => {
+  let p = dst;
+  for (const part of rel.split(path.sep)) {
+    p = path.join(p, part);
+    let st; try { st = fs.lstatSync(p); } catch { break; }   // does not exist yet: nothing below it exists either
+    if (st.isSymbolicLink()) return false;
+  }
   let r; try { r = realOf(path.join(dst, rel)); } catch { return false; }
   return r === dstReal || r.startsWith(dstReal + path.sep);
 };
-const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(dst, rel)), { recursive: true }); fs.writeFileSync(path.join(dst, rel), text); };
-const copy = (rel) => { fs.mkdirSync(path.dirname(path.join(dst, rel)), { recursive: true }); fs.copyFileSync(path.join(src, rel), path.join(dst, rel)); };
+const inside = safe;
+const guardWrite = (rel) => { if (!safe(rel)) throw new Error(`refused to write ${rel}: the path contains a symlink or leads outside the folder`); };
+const write = (rel, text) => { guardWrite(rel); fs.mkdirSync(path.dirname(path.join(dst, rel)), { recursive: true }); guardWrite(rel); fs.writeFileSync(path.join(dst, rel), text); };
+const copy = (rel) => { guardWrite(rel); fs.mkdirSync(path.dirname(path.join(dst, rel)), { recursive: true }); guardWrite(rel); fs.copyFileSync(path.join(src, rel), path.join(dst, rel)); };
 
 // Fingerprints of the kit's own tools as installed, so an upgrade can tell a client's edit from an old kit file.
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const MANIFEST = path.join('.claude', 'kit-manifest.json');
 let manifest = {}; try { manifest = JSON.parse(read(dst, MANIFEST)).files || {}; } catch {}
 const newManifest = {};
-const backup = (rel) => { const b = path.join('.claude', 'state', 'upgrade-backup', stampDir, rel); fs.mkdirSync(path.dirname(path.join(dst, b)), { recursive: true }); fs.copyFileSync(path.join(dst, rel), path.join(dst, b)); };
+const backup = (rel) => { const b = path.join('.claude', 'state', 'upgrade-backup', stampDir, rel); guardWrite(b); fs.mkdirSync(path.dirname(path.join(dst, b)), { recursive: true }); guardWrite(b); fs.copyFileSync(path.join(dst, rel), path.join(dst, b)); };
+// Fingerprints of every released kit version, for installs made before fingerprints existed.
+let known = {}; try { known = JSON.parse(read(src, path.join('.claude', 'kit-known-hashes.json'))).files || {}; } catch {}
 const stampDir = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 
 for (const rel of files) {
@@ -80,7 +93,8 @@ for (const rel of files) {
   if (upgrade && TOOL(rel) && exists(rel) && read(src, rel) !== read(dst, rel)) {
     const key = rel.split(path.sep).join('/'), cur = sha(read(dst, rel));
     if (manifest[key] && manifest[key] !== cur) { plan.conflict.push(`${rel}: you changed this kit file since it was installed. Kept yours; the new version is in the kit at the same path.`); newManifest[key] = manifest[key]; continue; }
-    plan.update.push(manifest[key] ? rel : `${rel} (no fingerprint from the earlier install; the old file is backed up in .claude/state/upgrade-backup/)`);
+    if (!manifest[key] && !(known[key] || []).includes(cur)) { plan.conflict.push(`${rel}: no install fingerprint, and it matches no released kit version, so it may be your edit. Kept yours; the new version is in the kit at the same path.`); newManifest[key] = cur; continue; }
+    plan.update.push(manifest[key] ? rel : `${rel} (matched a released kit version; the old file is backed up in .claude/state/upgrade-backup/)`);
     actions.push(() => { backup(rel); copy(rel); });
     continue;
   }
@@ -109,9 +123,16 @@ for (const rel of files) {
     for (const [ev, groups] of Object.entries(ours.hooks || {})) {
       theirs.hooks[ev] = theirs.hooks[ev] || [];
       for (const g of groups) {
-        const cmds = (g.hooks || []).map((h) => h.command);
-        const present = theirs.hooks[ev].some((tg) => (tg.hooks || []).some((h) => cmds.includes(h.command)));
-        if (!present) { theirs.hooks[ev].push(g); added.push(`${ev}${g.matcher ? ` (${g.matcher})` : ''}`); }
+        // A kit hook is identified by its script file; if the project already runs it, widen its matcher to
+        // at least the kit's coverage and keep whatever the project added.
+        const scripts = (g.hooks || []).map((h) => (String(h.command).match(/hooks\/([a-z0-9-]+\.mjs)/) || [])[1]).filter(Boolean);
+        const mine = theirs.hooks[ev].filter((tg) => (tg.hooks || []).some((h) => scripts.some((s) => String(h.command).includes('/' + s))));
+        if (!mine.length) { theirs.hooks[ev].push(g); added.push(`${ev}${g.matcher ? ` (${g.matcher})` : ''}`); continue; }
+        if (g.matcher) for (const tg of mine) {
+          if (!tg.matcher) continue;   // no matcher already means every tool
+          const have = new Set(tg.matcher.split('|')); const extra = g.matcher.split('|').filter((m) => !have.has(m));
+          if (extra.length) { tg.matcher = [...tg.matcher.split('|'), ...extra].join('|'); added.push(`${ev} coverage: ${extra.join(', ')}`); }
+        }
       }
     }
     // Permission rules: add the kit's deny and ask rules to theirs; never remove one of theirs.
@@ -183,9 +204,21 @@ if (!apply) {
   console.log(`\nNothing was changed. Run again with --apply to ${upgrade ? 'upgrade' : 'install'}.`);
   process.exit(0);
 }
-for (const a of actions) a();
-if (inside(MANIFEST)) write(MANIFEST, JSON.stringify({ kit_version: (() => { try { return read(src, path.join('.claude', 'KIT_VERSION')).trim(); } catch { return 'unknown'; } })(), files: newManifest }, null, 2) + '\n');
-if (dreamPlanned) {
+for (const a of actions) { try { a(); } catch (e) { console.error(e.message); } }
+try { write(MANIFEST, JSON.stringify({ kit_version: (() => { try { return read(src, path.join('.claude', 'KIT_VERSION')).trim(); } catch { return 'unknown'; } })(), files: newManifest }, null, 2) + '\n'); } catch (e) { console.error(e.message); }
+// Privacy ignore rules must take effect in git, not just appear in .gitignore (a later "!" rule wins).
+let privacyOk = true;
+if (spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: dst, encoding: 'utf8' }).stdout.trim() === 'true') {
+  const probe = ['CLAUDE.local.md', '.claude/state/x'];
+  const leaks = () => probe.filter((f) => spawnSync('git', ['check-ignore', '-q', '--no-index', f], { cwd: dst }).status !== 0);
+  if (leaks().length) {
+    try { write('.gitignore', (exists('.gitignore') ? read(dst, '.gitignore').replace(/\s*$/, '\n') : '') + '\n# Five-layer foundation: privacy rules (added again so they take effect)\nCLAUDE.local.md\n.claude/state/\n'); } catch (e) { console.error(e.message); }
+    const still = leaks();
+    if (still.length) { privacyOk = false; console.error(`Privacy rules do not take effect for: ${still.join(', ')}. Dreaming is not scheduled until they do.`); }
+    else console.log('.gitignore: privacy rules added again at the end so they take effect (an earlier "!" rule had cancelled them).');
+  }
+}
+if (dreamPlanned && privacyOk) {
   const s = spawnSync(process.execPath, [path.join(dst, '.claude/hooks/dream.mjs'), '--schedule', '--if-not-off'], { cwd: dst, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dst } });
   console.log((s.stdout || s.stderr || '').trim());
 }
