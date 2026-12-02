@@ -55,7 +55,7 @@ Do each test for real. Say what should happen first, then do it, then show what 
 1. Explain, short: a connected app answers "what is true right now". The foundation answers "what does it mean, what are the rules, what did we learn". Each needs the other.
 2. Show one ontology term's `lives in` line, and the matching row in `4-trust/system-access.md`.
 3. If the user wants to connect a system now, use the `connect-a-system` skill.
-4. Mention dreaming: every night at 02:00 the foundation reads recent conversations (with emails, links and long numbers removed) and writes proposals to `_inbox/dreams/`. Nothing changes until they approve a proposal in the weekly review. It can be turned off with `node .claude/hooks/dream.mjs --unschedule`.
+4. Mention dreaming, if it is on (`4-trust/dreaming.md`): every night at 02:00 the foundation reads recent conversations on this computer, scrubs common personal details (best effort), and saves improvement proposals locally in `.claude/state/dreams/`. Nothing changes until they approve a proposal in the weekly review. It is off for regulated data. It can be turned off in `4-trust/dreaming.md` or with `node .claude/hooks/dream.mjs --unschedule`.
 
 ## Close
 1. Ask: "What would make you trust this more?" Write the answer in `4-trust/decisions.md` if it changes a rule, or in `_inbox/` if it is an idea.

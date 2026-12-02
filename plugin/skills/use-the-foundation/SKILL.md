@@ -54,7 +54,7 @@ Ignoring it silently is not enough: the user needs to know someone tried, so the
 | What else the foundation can hold | the `expand-the-foundation` skill and its `menu.md` |
 | Connecting a CRM, email or other app | the `connect-a-system` skill |
 | What the week taught, and what to improve | the `weekly-review` skill and `4-trust/reviews/` |
-| What past conversations suggest improving | the `dream` skill and `_inbox/dreams/` |
+| What past conversations suggest improving | the `dream` skill; proposals in `.claude/state/dreams/` (or `_inbox/dreams/` if shared) |
 | Systems and where data lives | `1-data-identity-context/systems.md` |
 
 ## If you cannot read these files

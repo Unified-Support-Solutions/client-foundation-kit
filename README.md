@@ -4,7 +4,7 @@ A working foundation for a client who uses Claude: their folder in the five laye
 
 **How it grows:** start with one task the client does again and again. Record how it is done today (the baseline), build only the context that task needs, run it once for real, and measure the result. Later tasks fill the other layers. The value is a practice that gets measurably better, not the folders themselves.
 
-**Version:** 0.4.0 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
+**Version:** 0.5.0 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
 
 **Repo:** private, `Unified-Support-Solutions/client-foundation-kit`. Local clone in MainBrain: `.products/client-foundation-kit/` (MainBrain's git ignores it; this repo records it).
 
@@ -51,7 +51,7 @@ client-foundation-kit/
 
 ## How clients get updates
 - **Shared skills** (`plugin/skills/`) update on their own: clients install the **foundation** plugin from this repo's marketplace with "Sync automatically" on.
-- **Tools** (hooks, `check.mjs`, `test.mjs`, the installer) are fingerprinted at install (`.claude/kit-manifest.json`). An upgrade replaces a tool only if the client has not edited it (edited ones are kept and listed), backs up what it replaces in `.claude/state/upgrade-backup/`, and refuses any path that leads outside the folder through a symlink. They update with `node <this repo>/kit/.claude/install.mjs <client folder> --upgrade`, preview first, then `--apply`. It replaces only the kit's own tools, adds new hooks to settings, adds missing template files, and lists new `CLAUDE.md` rules for a person to add. It never changes the client's content.
+- **Tools** (hooks, `check.mjs`, `test.mjs`, the installer) are fingerprinted at install (`.claude/kit-manifest.json`). An upgrade replaces a tool only if it is unchanged since install, or, for installs made before fingerprints, only if it matches a released kit version (`kit-known-hashes.json`); anything else is kept and listed. Replaced files are backed up in `.claude/state/upgrade-backup/`. Every write is checked first: no symlink anywhere on the path (dangling ones included) and nothing outside the folder. Upgrades also widen old hook matchers to the kit's coverage. They update with `node <this repo>/kit/.claude/install.mjs <client folder> --upgrade`, preview first, then `--apply`. It never changes the client's content.
 - **Releasing:** bump `plugin/.claude-plugin/plugin.json`, `kit/.claude/KIT_VERSION` and `CHANGELOG.md` together (CI checks the two versions agree), then tag `vX.Y.Z`.
 - **Access:** the repo is private. Clients need read access to install the shared plugin: add them as read-only outside collaborators, or grant the Claude GitHub App access.
 
@@ -81,13 +81,13 @@ client-foundation-kit/
 | Before an action | `guard.mjs` | Blocks saving secrets and deleting files |
 | Before a connected-app action | `system-guard.mjs` | Reads pass; a change is blocked, asked or allowed per `system-access.md`. Unknown actions ask |
 | After a read | `injection-watch.mjs` | Flags instruction-like text inside what Claude read (files, web pages, connected apps) |
-| After a connected-app change, or a failed one | `action-log.mjs` (PostToolUse and PostToolUseFailure) | Records it in `4-trust/actions.md`: app, action, the record's ID, the names of the fields changed, done or error. Never a name, title or value |
-| Nightly, 02:00 | `dream.mjs` (scheduled) | Reads recent sessions (redacted) and writes improvement proposals to `_inbox/dreams/` |
+| After a connected-app change, or a failed one | `action-log.mjs` (PostToolUse and PostToolUseFailure) | Records it in `4-trust/actions.md`: app, action, the record's ID (only a value that looks like an identifier; never free text), the names of the fields changed where the tool says them, and done, error or unknown. Never a name, title or value |
+| Nightly, 02:00 | `dream.mjs` (scheduled, if `4-trust/dreaming.md` says on) | Reads recent sessions (scrubbed, best effort) and saves improvement proposals locally in `.claude/state/dreams/` |
 | Session end | `session-end.mjs` | Writes the files the session changed, and who changed them, into the change log |
 
 `node .claude/hooks/test.mjs` tests every hook on a fixed sample, independent of the client's own terms.
 
-**Claude Code's own rules (`kit/.claude/settings.json`)** add a second layer the model cannot edit without the person's approval (`.claude/` is a protected folder): deny rules for reading or writing `.env`, key and secrets files and for `rm`, `unlink`, `git rm`, `git clean` and `find -delete`; ask rules before changing the trust files; and the Bash sandbox, which stops writes outside the folder and network traffic except to GitHub and Anthropic (macOS, Linux and WSL2; native Windows runs unsandboxed). Tested live 2026-12-01: `.env` refused through the Read tool and `cat`, `/bin/rm` stopped by the guard, a write outside the folder stopped by the sandbox. The installer adds these to an existing project's settings without removing any of its own.
+**Claude Code's own rules (`kit/.claude/settings.json`)** add a second layer: deny rules for reading or writing `.env`, key and secrets files and for `rm`, `unlink`, `git rm`, `git clean` and `find -delete`; ask rules before the Edit tool changes a trust file; and the Bash sandbox, which stops writes outside the folder, network traffic except to GitHub and Anthropic, and (`denyWrite`) every shell write to the trust files, the settings, the hooks and the installer, however the command is written (macOS, Linux and WSL2; native Windows runs unsandboxed). Tested live: `.env` refused through Read and `cat`; a Python write and a `printf >` to `system-access.md` both failed; a write outside the folder stopped. Deletes inside the folder are caught only in common forms; git history is the safety net. The installer adds these rules and paths to an existing project's settings without removing any of its own.
 
 **The shared skills (`plugin/skills/`)**
 
@@ -101,7 +101,7 @@ client-foundation-kit/
 | `dream` | Explains and controls dreaming: run now, dry run, status, turn on or off |
 | `weekly-review` | The end-of-week review: the week's evidence (`week-data.mjs`), proposals for the user, their foundation and the kit, applied only on approval, evals rerun after changes, saved to `4-trust/reviews/` with kit feedback |
 
-**Dreaming.** Every night at 02:00 on the client's computer (on at install; `--no-dream` to skip, `dream.mjs --unschedule` to turn off), `dream.mjs` reads the folder's recent Claude Code sessions: only what people typed and Claude replied, with tool output dropped, emails, links and long numbers redacted, and the foundation's own runs skipped. It compares them with the files and proposes improvements (recurring corrections, contradictions, stale entries, missing terms, duplicates). The model runs with read tools only; the script scrubs its reply (names of people outside the team, contact details, addresses, IDs, health details) and saves it to `_inbox/dreams/<date>-<time>.md`. Each session is read once (a per-session checkpoint), one run at a time, at no cost when nothing is new, on the client's default model. "Off" (`--unschedule`) is remembered across install and upgrade. The weekly review decides which proposals to apply. Modelled on Anthropic's Managed Agents dreams (inputs untouched, proposals reviewed), but local, because that feature reads only API sessions and is not eligible for HIPAA. Tested with `testing/dream-test.mjs` on seeded transcripts.
+**Dreaming.** Settings in `4-trust/dreaming.md`: on or off, whether the conversations can hold regulated data (health, financial or similar; then dreaming is off unless the team decides otherwise; `--regulated` at install), and where proposals go (local by default). When on, every night at 02:00 on the client's computer (`--no-dream` at install to skip, `dream.mjs --unschedule` to turn off; every run checks the settings and the off switch first), `dream.mjs` reads the folder's recent sessions: only what people typed and Claude replied, tool output dropped, the foundation's own runs skipped, scrubbed before the model sees it. The model runs with read tools only; the script scrubs its reply again and saves it to `.claude/state/dreams/` (on this computer, not in git), or to `_inbox/dreams/` if the settings say `repo`. The scrub is **best effort**: it removes common names, contact details, addresses, IDs, secrets and health sentences, and it cannot catch everything. Long sessions are read in parts across runs; the first run looks back 14 days; one run at a time. Modelled on Anthropic's Managed Agents dreams (inputs untouched, proposals reviewed), but local. Tested with `testing/dream-test.mjs` and the hook tests.
 
 **Skill evals.** The shared skills are tested with Claude Code's built-in runner, with and without the plugin, on six cases (unconfirmed term, hidden instruction, not found, no repeat, weekly review grounding, wrong folder). Run `testing/run-skill-evals.sh` before a release. Cases, results and what they found: `docs/skill-evals.md`.
 
@@ -162,13 +162,13 @@ Sources: claude.com/docs/plugins/platform-support, code.claude.com/docs/en/plugi
 - **The user's own setup is never changed.** `~/.claude/CLAUDE.md`, `~/.claude/settings.json` and their hooks stay as they are and load alongside the foundation.
 
 ## Known limits
-- **The hooks are guardrails against accidents, not a security boundary.** They catch common mistakes and record changes; a model with a shell could get around a pattern-based check. Claude Code's own permission rules are the stronger layer, git history is the safety net, and people approve anything that leaves the company (reviewed by Codex, 2026-12-01; fixes in `docs/plans/2026-12-01-review-remediation.md`).
-- Tested in Claude Code on macOS only. Chat, Cowork and Windows are not tested.
+- **The hooks are guardrails against accidents, not a security boundary.** They catch common mistakes and record changes. The stronger layers are Claude Code's own permission rules and the sandbox (which blocks shell writes to the trust files at the filesystem); git history is the safety net; people approve anything that leaves the company. Reviewed by Codex twice (2026-12-01, 2026-12-02); fixes in `docs/plans/`.
+- **Deletes inside the folder:** caught only in common forms (`rm`, `/bin/rm`, `find -delete`, script one-liners). Other ways exist; keep the client folder in git.
+- **Native Windows:** no sandbox, so shell writes to trust files are not blocked there. Windows is not tested.
+- **Connected apps:** only operations on the known read list pass without asking; everything else asks, so unfamiliar tools prompt more. The action log records an ID only when the value looks like one, and field names only when the tool names them.
+- **Dream scrub is best effort.** Keep proposals local (the default) and keep dreaming off for regulated data.
+- **The change log** names files edited through Claude's file tools exactly; shell changes are found by time and can include another session's work if two ran at once. It records files, not what was done or why. A crashed session logs nothing.
+- **Skills alone (Chat)** hold their behaviour in most runs, not all (see `docs/skill-evals.md`); hooks enforce in Claude Code only.
+- Tested in Claude Code on macOS. Chat, Cowork, Windows, and the Linux cron and Windows Task Scheduler paths are not tested live.
 - Claude Code does not read `CLAUDE.md` in some temporary folders (`/private/tmp`). `check.mjs --live` confirms that `CLAUDE.md` reaches Claude.
-- The system guard classifies a connected-app action by its name. Checked against real connector names in tests, and live only against a fake CRM.
-- Hooks enforce rules in Claude Code only. In Chat the `use-the-foundation` skill asks Claude to follow them; nothing enforces them.
-- The guard catches common delete commands, not every one. Git history is the real safety net, so keep the client folder in git.
 - Term matching is word for word. A synonym nobody listed does not match.
-- The change log lists the files a session changed, not what was done or why. A crashed session logs nothing.
-- Dreaming redacts emails, links and long numbers by pattern. Names cannot be caught by pattern: the dream is instructed never to write a customer contact's name, and the seeded test checks it, but this depends on the model. Proposals are committed to the client's repo.
-- The dream schedule is tested on macOS (launchd). The Windows (Task Scheduler) and Linux (cron) paths are written but not tested.

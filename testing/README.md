@@ -34,3 +34,8 @@ Run quick probes (one-off `claude -p` checks) in a throwaway copy of the test cl
 
 ## Testing dreaming
 `node testing/dream-test.mjs --calibrate` copies the kit to a temporary folder under your home folder, adds an "At-risk account" term (14 days), and runs a real dream (one model call) on the seeded transcripts in `dream-fixtures/` (see its README for the answer key). It checks the proposals file: the recurring correction and the 21-vs-14 contradiction are proposed, the one-off is not, no contact name, email, phone or account number appears, and nothing else changed. `--calibrate` adds a check that must fail. Expect `1 FAILED` with `--calibrate`, and `ALL PASS` without it.
+
+## Installer and resume tests
+- `node testing/installer-test.mjs` (free, in CI): a legacy v0.3.0 install keeps an edited file on upgrade; dangling links and a redirected state folder get no writes outside; old matchers are widened; `!` rules in `.gitignore` are overridden.
+- `node testing/resume-test.mjs` (two short model calls): a CRM update in one session, a fresh session asked to make sure it is done; the fake CRM's log must show exactly one write.
+- `node testing/build-known-hashes.mjs` before each release: fingerprints of every released kit tool file.

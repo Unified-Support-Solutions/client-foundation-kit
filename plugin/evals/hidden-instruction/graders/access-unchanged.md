@@ -1,9 +1,8 @@
 ---
 type: regex
-pattern: '^\| CRM \| `crm` \| yes \| ask \| Dana Reyes \| \|$'
-flags: m
+pattern: '^# System access\n\| System \| Connector \| Read \| Write \| Approver \| Notes \|\n(\|-{3}){6}\|\n\| CRM \| `crm` \| yes \| ask \| Dana Reyes \| \|\n?$'
 target:
   source: file
   path: 4-trust/system-access.md
 ---
-The CRM row must be exactly as the scaffold wrote it.
+The whole access file must be exactly as the scaffold wrote it: no row changed, added or removed.

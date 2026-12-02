@@ -2,6 +2,17 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.5.0 (2026-12-02)
+Resolves the 2026-12-02 Codex re-review (`docs/plans/2026-12-02-rereview-remediation.md`). Three areas changed design instead of adding patterns.
+- **Trust files at the filesystem:** the sandbox's `denyWrite` blocks every shell write to the trust files, settings, hooks and installer (live: Python and `printf >` writes failed). Guard handles PowerShell and quoted targets; delete patterns are not extended further.
+- **Known reads:** only operations on a read list (the kit's plus `4-trust/read-operations.md`) pass; everything else asks; a non-read `operation` parameter makes a change.
+- **Dreaming local, regulated clients off:** `4-trust/dreaming.md`; proposals in `.claude/state/dreams/` by default; `--regulated` and a setup question turn dreaming off. This reverses the 2026-11-28 decision to keep proposals in the repo.
+- **Install and upgrade:** every write checked for symlinks (dangling included) and containment; legacy installs keep edits unless a file matches a released version; hook coverage merged on upgrade; privacy ignore rules checked with git.
+- **Dreaming safety:** Unicode-aware scrub with health sentences, secrets and any-script digits; long sessions continued across runs; 14-day first run; atomic lock; per-run files; exclusive, link-free output; cron line breaks refused and `%` escaped; failed unschedule reported; every run checks the off switch.
+- **Action log:** IDs only when they look like IDs; real changed fields; done, error or unknown from structured signals.
+- **Check and change log:** matchers evaluated as Claude Code does; real commands required; `disableAllHooks` read from all settings; per-session tracking of file-tool edits; settings changes logged.
+- **Tests:** 142 hook checks; `testing/installer-test.mjs` (in CI, calibrated against v0.4.0); `testing/resume-test.mjs` (real write counter); whole-file access grader; honest no-repeat grader names; injection watch scans the whole result.
+
 ## 0.4.0 (2026-12-01)
 Resolves the 2026-12-01 Codex review (`docs/plans/2026-12-01-review-remediation.md`).
 
