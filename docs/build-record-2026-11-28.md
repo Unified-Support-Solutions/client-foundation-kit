@@ -7,12 +7,13 @@
 ## Open items (do these first)
 | Item | Owner | Notes |
 |---|---|---|
-| Get Chris's 2026-10-22 client setup prompt and reconcile it with the kit | Ryan (ask) | It built one client's foundation; it lives only in that client's group chat, written by Nectar. Draft ask in "Asks drafted" below. Value Task 118979193511 tracks the original prompt |
+| ~~Get Chris's 2026-10-22 client setup prompt~~ | Dropped (Ryan, 2026-12-02) | The kit's own setup prompt replaces it. (Value Task 118979193511 tracked writing the original prompt; it was already completed on 2026-10-23.) |
 | Upgrade path for clients already set up | **Built** | Shared skills update through the `foundation` plugin marketplace; tools update with `install.mjs --upgrade` (tested on the Northwind test client: 6 tools replaced, 2 missing `CLAUDE.md` rules listed, rerun changes nothing) |
-| Client access to the private kit repo | Open | Clients need read access to install the shared plugin: read-only outside collaborators, or the Claude GitHub App. Decide per client |
+| Client access to the private kit repo | Ryan, later | Ruled 2026-12-02: no client access until the foundation is proven solid. Then decide the route (read-only collaborators, a skills-only repo, or Ryan installs by hand) |
 | Align evals with `claude plugin eval` | Idea | Claude Code ships a plugin eval runner (`claude plugin eval`); the kit's own eval format could move to it later |
 | Overview page is behind the kit | Open | `overview.html` does not yet cover evals, hidden instructions or context rot. Republish to the same artifact URL after updating |
 | Setup prompt: accept the "trust this folder" question | Open | Claude Code ignores a folder's permission settings until it is trusted. The facilitator checklist covers it; the setup prompt does not yet |
+| Windows and Linux scheduling untested | Deferred (Ryan, 2026-12-02) | A CI job per OS on throwaway runners (install, schedule, read back, unschedule) would close it; not added until a client needs it |
 | First real client run | Ryan | The untested list in `tour-test-2026-11-28.md` (interactive commands, Chat, Cowork, Windows, a real connected app, GitHub plugin install) is tested only with a real client |
 | MainBrain findings, not logged | Ryan to decide | (1) MainBrain's Layer 4 folder is named "orchestration"; canon calls Layer 4 "Trust". (2) `memory/MEMORY.md` is about 40KB against a 24KB load limit, so it is cut off. (3) A per-prompt meaning hook over `value-vocabulary/` could help MainBrain itself. Owners: Aegis and Chris |
 | NVIDIA Auto Ontology importer | Not started | Only for a client with a SQL warehouse. Read terms through its API or MCP server (its YAML export drops synonyms and certification) |
