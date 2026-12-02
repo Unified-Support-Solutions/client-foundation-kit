@@ -105,7 +105,7 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   check('action log ignores reads', fs.readFileSync(f, 'utf8') === before);
   al('mcp__northwindcrm__update_company', { name: 'Contoso', field: 'notes', value: 'SECRET-CONTENT', to: 'pat@example.com' }, { content: [{ type: 'text', text: 'updated' }] });
   const after = fs.readFileSync(f, 'utf8');
-  check('action log records a change with field names only', /\| northwindcrm \| update_company \| \(no id given\) \| name, field, value, to \| done \|/.test(after), after.slice(before.length));
+  check('action log records the changed field (from the field parameter), no ID when none is given', /\| northwindcrm \| update_company \| \(no id given\) \| notes \| (done|unknown) \|/.test(after), after.slice(before.length));
   check('action log records no content', !/SECRET-CONTENT|pat@example\.com|Contoso/.test(after));
   al('mcp__northwindcrm__update_company', { name: 'Ghost' }, { isError: true, content: [{ type: 'text', text: 'company not found' }] });
   check('action log marks a failed change as error', /\| error \|/.test(fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).pop()));
@@ -113,6 +113,11 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   const last = fs.readFileSync(f, 'utf8').trim().split('\n').pop();
   check('action log keeps the ID, drops the title, and stays one row', /record_id=R-77/.test(last) && !/Jane|diabetes|Main St|forged/.test(last) && !/2099/.test(fs.readFileSync(f, 'utf8')), last);
   check('action log treats success:false as an error', /\| error \|/.test(last));
+  al('mcp__crm__update_record', { record: 'José Silva: asthma', properties: { notes: 'x', renewal_date: 'y' } }, { success: true, error: null });
+  const l2 = fs.readFileSync(f, 'utf8').trim().split('\n').pop();
+  check('action log never takes free text as an ID', !/José|asthma/.test(l2) && /\(no id given\)/.test(l2), l2);
+  check('action log lists the real changed fields from properties', /notes, renewal_date/.test(l2), l2);
+  check('action log reads {success: true, error: null} as done', /\| done \|/.test(l2), l2);
   run('action-log.mjs', { hook_event_name: 'PostToolUseFailure', tool_name: 'mcp__crm__update_record', tool_input: { record_id: 'R-78' }, error: 'boom', session_id: 's' });
   check('a failed tool call (PostToolUseFailure) is logged as an error', /record_id=R-78 .*\| error \|/.test(fs.readFileSync(f, 'utf8')));
 }
@@ -208,8 +213,14 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
 // Classifier and exact access rows (review findings 4 and 5)
 {
   const { isConnectorWrite } = await import('./lib.mjs');
-  for (const [t, want] of [['fetch_and_delete_message', true], ['resolve_and_archive', true], ['query', true], ['get_contact', false], ['search_crm_objects', false], ['send_message', true], ['frobnicate', true]])
-    check(`classifier: ${t} is ${want ? 'a change' : 'a read'}`, isConnectorWrite(t) === want);
+  for (const [t, want] of [['fetch_and_delete_message', true], ['resolve_and_archive', true], ['query', true], ['get_or_init_record', true], ['get_contact', true], ['search_crm_objects', false], ['get_thread', false], ['send_message', true], ['frobnicate', true]])
+    check(`classifier: ${t} is ${want ? 'a change (asks)' : 'a known read'}`, isConnectorWrite(t) === want);
+  check('classifier: a known read with operation=update is a change', isConnectorWrite('get_crm_objects', { operation: 'update' }) === true);
+  check('classifier: a known read with operation=list stays a read', isConnectorWrite('get_crm_objects', { operation: 'list' }) === false);
+  fs.appendFileSync(path.join(fixture, '4-trust/read-operations.md'), '- frobnicate\n');
+  const sgr = (tool) => { const r = run('system-guard.mjs', { tool_name: tool }); try { return JSON.parse(r.stdout).hookSpecificOutput.permissionDecision; } catch { return 'allow'; } };
+  check("classifier: an operation on the company's own read list passes as a read", sgr('mcp__othertool__frobnicate') === 'allow', sgr('mcp__othertool__frobnicate'));
+  check('classifier: an operation on no list asks', sgr('mcp__othertool__frobnicate_more') === 'ask', sgr('mcp__othertool__frobnicate_more'));
   fs.appendFileSync(path.join(fixture, '4-trust/system-access.md'), '| CRM | crm | no | yes | Dana | |\n');
   const sg = (tool) => { const r = run('system-guard.mjs', { tool_name: tool }); try { return JSON.parse(r.stdout).hookSpecificOutput.permissionDecision; } catch { return 'allow'; } };
   check('access rows match exactly: an unlisted server with "crm" in its name asks', sg('mcp__unlisted_crm_archive__delete_record') === 'ask', sg('mcp__unlisted_crm_archive__delete_record'));

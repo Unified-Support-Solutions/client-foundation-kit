@@ -4,13 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, readStdin, isConnectorWrite } from './lib.mjs';
 
-const { tool_name = '' } = readStdin();
+const { tool_name = '', tool_input = {} } = readStdin();
 const m = tool_name.match(/^mcp__(.+?)__(.+)$/);
 if (!m) process.exit(0);
 const server = m[1].toLowerCase();
 const tool = m[2].toLowerCase();
 
-const isWrite = isConnectorWrite(tool);
+const isWrite = isConnectorWrite(tool, tool_input);
 
 let rows = [];
 try {

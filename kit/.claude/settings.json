@@ -32,7 +32,9 @@
     "ask": [
       "Edit(./4-trust/system-access.md)",
       "Edit(./4-trust/decisions.md)",
-      "Edit(./4-trust/actions.md)"
+      "Edit(./4-trust/actions.md)",
+      "Edit(./4-trust/read-operations.md)",
+      "Edit(./4-trust/dreaming.md)"
     ]
   },
   "sandbox": {

@@ -22,7 +22,7 @@ const isSecretPath = (p) => {
 };
 const real = (p) => { try { return fs.realpathSync(path.resolve(ROOT, norm(p))); } catch { return null; } };
 const secret = (p) => isSecretPath(p) || (real(p) && isSecretPath(real(p)));
-const TRUST = ['4-trust/system-access.md', '4-trust/decisions.md', '4-trust/actions.md', '.claude/settings.json', '.claude/settings.local.json'];
+const TRUST = ['4-trust/system-access.md', '4-trust/decisions.md', '4-trust/actions.md', '4-trust/read-operations.md', '4-trust/dreaming.md', '.claude/settings.json', '.claude/settings.local.json'];
 const trustFile = (p) => { const n = norm(p); const r = real(p); return TRUST.some((t) => n === t || n.endsWith('/' + t) || (r && norm(r).endsWith('/' + t))); };
 
 if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool_name)) {

@@ -195,14 +195,23 @@ export function scoreEval(output, expected) {
   return { results, passed: results.every((r) => r.pass), human: expected.human };
 }
 
-// One rule for "does this connected-app action change something?", shared by the system guard and the action log.
-// A tool that starts with a read verb is a read. A write verb anywhere is a change. Neither: treated as a change.
-export function isConnectorWrite(tool) {
+// "Does this connected-app action change something?" Only operations on a known read list are reads:
+// the kit's verified list plus the company's own (4-trust/read-operations.md). Everything else counts as a
+// change and asks. A multipurpose tool with an operation/action/mode parameter is a read only if it is on
+// the list and that parameter is a read verb.
+const READ_VERBS = /^(get|list|search|read|query|fetch|find|describe|view|show|lookup|count)$/i;
+export function knownReads() {
+  const set = new Set();
+  try { for (const r of JSON.parse(fs.readFileSync(new URL('./read-operations.json', import.meta.url), 'utf8')).reads) set.add(String(r).toLowerCase()); } catch {}
+  for (const line of rd('4-trust/read-operations.md').split(/\r?\n/)) { const m = line.match(/^\s*-?\s*`?([a-z0-9_]+)`?\s*$/i); if (m) set.add(m[1].toLowerCase()); }
+  return set;
+}
+export function isConnectorWrite(tool, input = {}) {
   const t = String(tool).toLowerCase();
-  // A change verb anywhere makes it a change (fetch_and_delete_message is a change).
-  const WRITE = /(^|_)(create|update|delete|remove|send|post|reply|forward|write|set|add|edit|patch|upload|submit|merge|archive|trash|move|manage|batch|import|publish|schedule|invite|share|void|apply|mark|label|react|comment|connect|resolve|modify|insert|upsert|replace|rename|assign|close|cancel|approve|reject|run|execute|trigger|enable|disable|grant|revoke|restore|purge|unshare|clear)(_|$)/;
-  // Only a name that starts with a read verb, and has no change verb, is a read. Anything else asks.
-  const READ_START = /^(get|list|search|read|fetch|find|describe|lookup|view|show|check|count|download|render|preview|validate|analy[sz]e|summari[sz]e|suggest|discover)(_|$)/;
-  if (WRITE.test(t)) return true;
-  return !READ_START.test(t);
+  if (!knownReads().has(t)) return true;
+  for (const k of ['operation', 'action', 'mode', 'op', 'method']) {
+    const v = input?.[k];
+    if (typeof v === 'string' && v.trim() && !READ_VERBS.test(v.trim())) return true;
+  }
+  return false;
 }
