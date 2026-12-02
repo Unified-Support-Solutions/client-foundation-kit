@@ -35,7 +35,7 @@ try { inbox = fs.readdirSync(path.join(root, '_inbox')).filter((f) => f !== 'REA
 let evals = [];
 try { evals = fs.readdirSync(path.join(root, '.claude/state')).filter((f) => f.startsWith('eval-') && !f.endsWith('.previous.md')).map((f) => ({ file: f, ran: iso(fs.statSync(path.join(root, '.claude/state', f)).mtime) })); } catch {}
 let dreams = [];
-try { dreams = fs.readdirSync(path.join(root, '_inbox/dreams')).filter((f) => /^\d{4}-\d{2}-\d{2}(-\d{4})?\.md$/.test(f) && f.slice(0, 10) >= iso(from) && f.slice(0, 10) <= iso(to)).map((f) => `_inbox/dreams/${f}`); } catch {}
+for (const dd of ['.claude/state/dreams', '_inbox/dreams']) try { dreams.push(...fs.readdirSync(path.join(root, dd)).filter((f) => /^\d{4}-\d{2}-\d{2}(-[\w-]+)?\.md$/.test(f) && f.slice(0, 10) >= iso(from) && f.slice(0, 10) <= iso(to)).map((f) => `${dd}/${f}`)); } catch {}
 let reviews = [];
 try { reviews = fs.readdirSync(path.join(root, '4-trust/reviews')).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort(); } catch {}
 

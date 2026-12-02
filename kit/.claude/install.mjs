@@ -28,6 +28,7 @@ const args = process.argv.slice(2);
 const apply = args.includes('--apply');
 const upgrade = args.includes('--upgrade');
 const noDream = args.includes('--no-dream');
+const regulated = args.includes('--regulated');
 const TOOL = (rel) => rel.startsWith(path.join('.claude', 'hooks') + path.sep) || rel === path.join('.claude', 'install.mjs') || rel === path.join('.claude', 'KIT_VERSION');
 const targetArg = args.find((a) => !a.startsWith('--'));
 if (!targetArg) {
@@ -197,14 +198,17 @@ show('MERGE (your file stays, foundation lines added)', plan.merge);
 show('KEEP (nothing changes)', plan.keep);
 show('NEEDS YOU (left alone)', plan.conflict);
 
-const dreamPlanned = !noDream && !fs.existsSync(path.join(dst, '.claude/state/dream-off.json'));
-show('SCHEDULE', dreamPlanned ? ['Dreaming: a nightly run at 02:00 on this computer reads recent sessions (redacted) and writes proposals to _inbox/dreams/. Turn it off any time: node .claude/hooks/dream.mjs --unschedule. Skip now with --no-dream.'] : []);
+const dreamSettingOff = (() => { try { return /^\s*-\s*Dreaming\s*:\s*`?off/im.test(fs.readFileSync(path.join(dst, '4-trust/dreaming.md'), 'utf8')); } catch { return false; } })();
+const dreamPlanned = !noDream && !regulated && !dreamSettingOff && !fs.existsSync(path.join(dst, '.claude/state/dream-off.json'));
+show('SCHEDULE', dreamPlanned ? ['Dreaming: a nightly run at 02:00 on this computer reads recent sessions (scrubbed, best effort) and saves proposals locally in .claude/state/dreams/. Turn it off any time: node .claude/hooks/dream.mjs --unschedule. Skip now with --no-dream; use --regulated if conversations can hold health, financial or similar regulated data.'] : []);
 
 if (!apply) {
   console.log(`\nNothing was changed. Run again with --apply to ${upgrade ? 'upgrade' : 'install'}.`);
   process.exit(0);
 }
 for (const a of actions) { try { a(); } catch (e) { console.error(e.message); } }
+// --regulated: this foundation's conversations can hold regulated personal data, so dreaming starts off.
+if (regulated) { try { const f = path.join('4-trust', 'dreaming.md'); write(f, read(dst, f).replace(/^(\s*-\s*Dreaming\s*:\s*)`?on`?/im, '$1off').replace(/^(\s*-\s*Regulated data\s*:\s*)`?no`?/im, '$1yes')); console.log('Regulated data: dreaming set to off in 4-trust/dreaming.md.'); } catch (e) { console.error(e.message); } }
 try { write(MANIFEST, JSON.stringify({ kit_version: (() => { try { return read(src, path.join('.claude', 'KIT_VERSION')).trim(); } catch { return 'unknown'; } })(), files: newManifest }, null, 2) + '\n'); } catch (e) { console.error(e.message); }
 // Privacy ignore rules must take effect in git, not just appear in .gitignore (a later "!" rule wins).
 let privacyOk = true;

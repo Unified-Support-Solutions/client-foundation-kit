@@ -20,31 +20,53 @@ export function transcriptsDir(r = root) {
   return process.env.DREAM_TRANSCRIPTS_DIR || path.join(os.homedir(), '.claude/projects', path.resolve(r).replace(/[^A-Za-z0-9]/g, '-'));
 }
 
+// Best-effort scrub, used on the dream's input and again on its output. It catches common forms; it
+// cannot catch everything, which is why proposals stay local by default and regulated clients do not dream.
 export function redact(text) {
   return String(text)
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
+    .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu, '[email]')
     .replace(/https?:\/\/\S+|www\.\S+/g, '[link]')
-    .replace(/\b\d{1,5}\s+(?:[A-Z][a-z]+\s){0,3}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Way|Court|Ct|Place|Pl|Square|Sq|Terrace|Close|Crescent)\b\.?/g, '[address]')
-    .replace(/(\+?\d[\d\s().\/-]{7,}\d)/g, (m) => (m.replace(/\D/g, '').length >= 7 ? '[number]' : m))
-    .replace(/[\u0660-\u0669\u06F0-\u06F9\uFF10-\uFF19]{4,}/g, '[number]')
-    .replace(/\b(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9][A-Z0-9-]{5,}\b/g, '[id]')
-    .replace(/\b\d{6,}\b/g, '[number]');
+    .replace(/\b(pass(word|wd|code|phrase)?|pwd|pin|secret|token|api[ _-]?key|access[ _-]?key)\b\s*(is|[:=])\s*\S+/giu, '[secret]')
+    .replace(/\b\p{Nd}{1,5}\s+(?:[\p{L}]+\s){0,3}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|way|court|ct|place|pl|square|sq|terrace|close|crescent|rua|calle|strasse|straße)\b\.?/giu, '[address]')
+    .replace(/\+?\p{Nd}[\p{Nd}\s().\/-]{6,}\p{Nd}/gu, (m) => ((m.match(/\p{Nd}/gu) || []).length >= 7 ? '[number]' : m))
+    .replace(/\p{Nd}{4,}/gu, '[number]')
+    .replace(/\b(?=[\p{L}\p{Nd}-]*\p{Nd})(?=[\p{L}\p{Nd}-]*\p{L})[\p{L}\p{Nd}][\p{L}\p{Nd}-]{5,}\b/gu, (m) => (/^\p{L}+$/u.test(m) ? m : '[id]'));
 }
 
-// Health and medical words: never written to the shared proposals file.
-export const HEALTH = /\b(diagnos\w*|diabet\w*|cancer|tumou?r|hiv|aids|pregnan\w*|depress\w*|anxiety|bipolar|schizo\w*|dementia|alzheimer\w*|chemo\w*|surgery|medication|prescri\w*|patient|disease|disorder|therapy|mental health|blood pressure|insulin)\b/gi;
+// Health and medical content: any sentence that mentions one of these is removed whole.
+export const HEALTH = /\b(diagnos\w*|diabet\w*|asthma\w*|cancer|tumou?r|hiv|aids|pregnan\w*|depress\w*|anxiety|bipolar|schizo\w*|dementia|alzheimer\w*|chemo\w*|surgery|surgical|medication|medicine|prescri\w*|patient|disease|disorder|syndrome|therapy|mental health|blood pressure|insulin|allerg\w*|symptom\w*|treatment|hospital\w*|clinic\w*|illness|injur\w*|condition|\w+formin|\w+statin|\w+pril|\w+olol|\w+azole|\w+cillin|\w+mab|\d+\s?mg\b)/i;
+export function dropHealthSentences(text) {
+  let n = 0;
+  const out = String(text).split(/(?<=[.!?\n])/).map((s) => (HEALTH.test(s) ? (n++, '[health detail removed]' + (s.endsWith('\n') ? '\n' : ' ')) : s)).join('');
+  return { text: out, removed: n };
+}
 
-// Names to keep out of the output: "First Last" pairs seen in the transcripts that are not team members.
+// Names to keep out: capitalised two-word names (Unicode letters: José Silva) found in the given texts,
+// except team members. Both parts are returned.
 export function personNames(text, team = []) {
-  const keep = new Set(team.map((n) => n.toLowerCase()));
-  const COMMON = new Set(['The', 'This', 'That', 'Active', 'Customer', 'Friday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Saturday', 'Sunday', 'Claude', 'Code', 'Person', 'Session', 'Weekly', 'Renewal', 'Account', 'CRM']);
+  const keep = new Set(team.flatMap((n) => [n.toLowerCase(), ...n.toLowerCase().split(/\s+/)]));
+  const COMMON = new Set(['the', 'this', 'that', 'active', 'customer', 'customers', 'friday', 'monday', 'tuesday', 'wednesday', 'thursday', 'saturday', 'sunday', 'claude', 'code', 'person', 'session', 'weekly', 'renewal', 'account', 'crm', 'data', 'identity', 'context', 'value', 'model', 'trust', 'interface', 'intelligence', 'customer value', 'proposals', 'dream', 'left', 'kind', 'change', 'why', 'quote', 'owner', 'for', 'your', 'foundation', 'team', 'head', 'success', 'lead', 'ops', 'revops', 'sales', 'marketing', 'update', 'client', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']);
   const out = new Set();
-  for (const m of String(text).matchAll(/\b([A-Z][a-z]{1,})\s+([A-Z][a-z]{1,})\b/g)) {
+  for (const m of String(text).matchAll(/(?<![\p{L}])(\p{Lu}[\p{Ll}'’-]+)\s+(\p{Lu}[\p{Ll}'’-]+)(?![\p{L}])/gu)) {
     const [, a, b] = m;
-    if (COMMON.has(a) || COMMON.has(b) || keep.has(`${a} ${b}`.toLowerCase()) || keep.has(a.toLowerCase())) continue;
+    if (COMMON.has(a.toLowerCase()) || COMMON.has(b.toLowerCase()) || keep.has(`${a} ${b}`.toLowerCase()) || keep.has(a.toLowerCase())) continue;
     out.add(a); out.add(b);
   }
   return [...out];
+}
+export function dropNames(text, names) {
+  let n = 0, out = String(text);
+  for (const name of names) {
+    const re = new RegExp(`(?<![\\p{L}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'gu');
+    out = out.replace(re, () => (n++, '[name]'));
+  }
+  return { text: out, removed: n };
+}
+// The full scrub, used on the input and the output.
+export function scrub(text, names) {
+  const h = dropHealthSentences(redact(text));
+  const nm = dropNames(h.text, names);
+  return { text: nm.text, removed: h.removed + nm.removed + ((nm.text.match(/\[(email|link|secret|address|number|id)\]/g) || []).length) };
 }
 
 export function extractSession(file) {
@@ -64,43 +86,64 @@ export function extractSession(file) {
   return turns;
 }
 
-// done: { "<file>": <size read> }. A session is read when it is new or has grown since.
-export function buildInput({ since = 0, done = {}, transcripts = transcriptsDir() } = {}) {
+// done: { "<file>": { size, consumed, length } }. A session is read again when it grew, or when a long
+// session was only partly read last time: the next run continues where the last one stopped.
+export function buildInput({ since = 0, done = {}, transcripts = transcriptsDir(), names = [] } = {}) {
   let files = [];
   try {
     files = fs.readdirSync(transcripts).filter((f) => f.endsWith('.jsonl'))
       .map((f) => { const st = fs.statSync(path.join(transcripts, f)); return { f: path.join(transcripts, f), name: f, m: st.mtimeMs, size: st.size }; })
-      .filter((x) => x.m > since && done[x.name] !== x.size).sort((a, b) => b.m - a.m);
+      .filter((x) => {
+        const d = done[x.name]; if (typeof d === 'number') return d !== x.size;          // older checkpoint format
+        if (!d) return x.m > since;
+        return d.size !== x.size || d.consumed < d.length;
+      }).sort((a, b) => b.m - a.m);
   } catch {}
   const used = [], skipped = [], processed = {};
   let total = 0, out = '';
   for (const { f, name, m, size } of files) {
     if (used.length >= MAX_SESSIONS || total >= MAX_TOTAL) { skipped.push({ file: name, why: 'cap (read next time)' }); continue; }
     const turns = extractSession(f);
-    if (!turns.length) { skipped.push({ file: name, why: 'empty' }); processed[name] = size; continue; }
-    if (SKIP_MARKERS.some((mk) => turns.some((t) => t.who === 'Person' && t.text.includes(mk)))) { skipped.push({ file: name, why: 'foundation run' }); processed[name] = size; continue; }
-    let body = turns.map((t) => `${t.who}: ${redact(t.text)}`).join('\n');
+    if (!turns.length) { skipped.push({ file: name, why: 'empty' }); processed[name] = { size, consumed: 0, length: 0 }; continue; }
+    if (SKIP_MARKERS.some((mk) => turns.some((t) => t.who === 'Person' && t.text.includes(mk)))) { skipped.push({ file: name, why: 'foundation run' }); processed[name] = { size, consumed: 0, length: 0 }; continue; }
+    const full = scrub(turns.map((t) => `${t.who}: ${t.text}`).join('\n'), names).text;
+    const prev = done[name]; const start = prev && typeof prev === 'object' && prev.size <= size && prev.consumed < full.length ? prev.consumed : 0;
     const room = Math.min(MAX_PER_SESSION, MAX_TOTAL - total);
-    if (body.length > room) body = body.slice(0, Math.floor(room / 2)) + '\n[…middle of the session left out…]\n' + body.slice(-Math.floor(room / 2));
+    const body = full.slice(start, start + room);
+    const consumed = start + body.length;
     total += body.length;
-    used.push({ file: name, date: new Date(m).toISOString().slice(0, 10), chars: body.length });
-    processed[name] = size;
-    out += `\n\n## Session ${used.length} (${used.at(-1).date})\n${body}`;
+    used.push({ file: name, date: new Date(m).toISOString().slice(0, 10), chars: body.length, part: consumed < full.length ? `${start}-${consumed} of ${full.length}` : (start ? `${start}-end` : 'whole') });
+    processed[name] = { size, consumed, length: full.length };
+    out += `\n\n## Session ${used.length} (${used.at(-1).date}${start || consumed < full.length ? `, part ${used.at(-1).part}` : ''})\n${body}`;
   }
   return { used, skipped, total, text: out, processed };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
+  const run = process.env.DREAM_RUN_ID || 'manual';
   const i = process.argv.indexOf('--days');
-  const since = i > 0 ? Date.now() - (Number(process.argv[i + 1]) || 7) * 864e5 : 0;
-  let done = {};
-  try { done = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-read.json'), 'utf8')); } catch {}
-  if (process.argv.includes('--all')) done = {};
-  const r = buildInput({ since, done });
+  let done = {}, hadCheckpoint = false;
+  try { done = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-read.json'), 'utf8')); hadCheckpoint = true; } catch {}
+  // First run: an older install continues from its last dream; a new one looks back 14 days, not all history.
+  let since;
+  if (i > 0) since = Date.now() - (Number(process.argv[i + 1]) || 7) * 864e5;
+  else if (hadCheckpoint) since = 0;
+  else { try { since = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-last.json'), 'utf8')).ran; } catch { since = Date.now() - 14 * 864e5; } }
+  if (process.argv.includes('--all')) { done = {}; since = 0; }
+  // Names to keep out come from the transcripts and from the foundation's own files (minus the team).
+  let team = [];
+  try { team = fs.readdirSync(path.join(root, '3-intelligence/people')).map((f) => f.replace(/\.md$/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')); } catch {}
+  let corpus = '';
+  const walk = (d, depth = 0) => { if (depth > 4) return; try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (e.name.startsWith('.') || e.name === 'node_modules') continue; const q = path.join(d, e.name); if (e.isDirectory()) walk(q, depth + 1); else if (/\.(md|json|csv|txt)$/.test(e.name) && corpus.length < 2e6) corpus += '\n' + fs.readFileSync(q, 'utf8'); } } catch {} };
+  walk(root);
+  try { for (const f of fs.readdirSync(transcriptsDir()).filter((x) => x.endsWith('.jsonl'))) corpus += '\n' + extractSession(path.join(transcriptsDir(), f)).map((t) => t.text).join('\n'); } catch {}
+  const names = personNames(corpus, team);
+  const r = buildInput({ since, done, names });
   fs.mkdirSync(STATE, { recursive: true });
-  const header = `# Dream input\nSessions: ${r.used.length}. Only what people typed and Claude replied; tool output removed; emails, links, addresses, IDs and long numbers redacted.\n`;
-  if (r.used.length) fs.writeFileSync(path.join(STATE, 'dream-input.md'), header + r.text + '\n');
-  fs.writeFileSync(path.join(STATE, 'dream-pending.json'), JSON.stringify(r.processed));
-  process.stdout.write(JSON.stringify({ transcripts: transcriptsDir(), sessions: r.used, skipped: r.skipped, characters: r.total, input: r.used.length ? '.claude/state/dream-input.md' : null }, null, 2) + '\n');
+  const header = `# Dream input\nSessions: ${r.used.length}. Only what people typed and Claude replied; tool output removed; personal details scrubbed (best effort).\n`;
+  if (r.used.length) fs.writeFileSync(path.join(STATE, `dream-input-${run}.md`), header + r.text + '\n');
+  fs.writeFileSync(path.join(STATE, `dream-pending-${run}.json`), JSON.stringify(r.processed));
+  fs.writeFileSync(path.join(STATE, `dream-names-${run}.json`), JSON.stringify(names));
+  process.stdout.write(JSON.stringify({ transcripts: transcriptsDir(), sessions: r.used, skipped: r.skipped, characters: r.total, input: r.used.length ? `.claude/state/dream-input-${run}.md` : null }, null, 2) + '\n');
 }

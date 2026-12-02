@@ -281,6 +281,66 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+// Dreaming (re-review findings 4, 7, 8, 10, 11, 15, 16): free tests with a stand-in reply
+{
+  const dd = await import('./dream-data.mjs?rr' + Date.now());
+  const sample = 'José Silva has asthma and takes metformin. Address 42 elm street. Code ab12cd34. Password: hunter2. Phone +٩٧١ ٥٠ ١٢٣ ٤٥٦٧.';
+  const out = dd.scrub(sample, dd.personNames(sample, [])).text;
+  check("the review's privacy sample is fully scrubbed", !/José|Silva|asthma|metformin|elm|ab12cd34|hunter2|٤٥٦٧/i.test(out), out);
+  // a correction in the middle of a long session is read on the next run
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-mid-'));
+  fs.writeFileSync(path.join(T, 'long.jsonl'), JSON.stringify({ type: 'user', message: { content: 'x'.repeat(7000) + ' CORRECTION-IN-THE-MIDDLE ' + 'y'.repeat(7000) } }) + '\n');
+  const r1 = dd.buildInput({ since: 0, done: {}, transcripts: T }); const done = { ...r1.processed };
+  const r2 = dd.buildInput({ since: 0, done, transcripts: T });
+  check('a long session is continued on the next run, so its middle is read', !/CORRECTION-IN-THE-MIDDLE/.test(r1.text) && /CORRECTION-IN-THE-MIDDLE/.test(r1.text + r2.text), JSON.stringify([r1.used, r2.used]));
+  fs.rmSync(T, { recursive: true, force: true });
+  // a dream folder to play in
+  const D = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-run-')); fs.cpSync(fixture, D, { recursive: true, filter: (f) => !f.includes(`${path.sep}.claude${path.sep}state`) });
+  const TR = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-tr-'));
+  const sess = (name, text, mtime) => { const f = path.join(TR, name); fs.writeFileSync(f, JSON.stringify({ type: 'user', message: { content: text } }) + '\n'); if (mtime) fs.utimesSync(f, mtime, mtime); };
+  sess('old.jsonl', 'An old 2020 session about OLD-TOPIC.', new Date('2020-01-01')); sess('new.jsonl', 'A recent session about NEW-TOPIC.');
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: D, DREAM_TRANSCRIPTS_DIR: TR };
+  const dr = (args, extra = {}) => spawnSync('node', [path.join(D, '.claude/hooks/dream.mjs'), ...args], { encoding: 'utf8', env: { ...env, ...extra } });
+  const dry = JSON.parse(dr(['--dry-run']).stdout);
+  check('first run reads recent sessions only, not all history', dry.sessions.length === 1, JSON.stringify(dry.sessions));
+  // output: local, exclusive, scrubbed
+  const reply = '# Dream 2026-12-02\nSessions read: 1. Proposals: 1.\n\n## Proposals\n### 1. Test\n- Quote: "José Silva has asthma"\n';
+  const ok = dr([], { DREAM_FAKE_REPLY: reply });
+  const local = path.join(D, '.claude/state/dreams'); const made = fs.existsSync(local) ? fs.readdirSync(local) : [];
+  check('proposals are saved locally by default', made.length === 1 && !fs.existsSync(path.join(D, '_inbox/dreams')), ok.stdout + ok.stderr);
+  check('saved proposals are scrubbed', made.length === 1 && !/José|asthma/.test(fs.readFileSync(path.join(local, made[0]), 'utf8')));
+  // a link in place of the output folder is refused
+  const OUTSIDE = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-out-')); fs.rmSync(local, { recursive: true }); fs.symlinkSync(OUTSIDE, local);
+  sess('newer.jsonl', 'Another recent session.');
+  const bad = dr([], { DREAM_FAKE_REPLY: reply });
+  check('the dream writer does not follow a link out of the project', fs.readdirSync(OUTSIDE).length === 0 && bad.status !== 0, bad.stdout + bad.stderr);
+  fs.rmSync(local); fs.rmSync(OUTSIDE, { recursive: true, force: true });
+  // off switch honoured by every run
+  fs.writeFileSync(path.join(D, '4-trust/dreaming.md'), fs.readFileSync(path.join(D, '4-trust/dreaming.md'), 'utf8').replace('- Dreaming: on', '- Dreaming: off'));
+  const off = dr([], { DREAM_FAKE_REPLY: reply });
+  check('a run stops when 4-trust/dreaming.md says off', /off for this folder/.test(off.stdout), off.stdout);
+  fs.writeFileSync(path.join(D, '4-trust/dreaming.md'), fs.readFileSync(path.join(D, '4-trust/dreaming.md'), 'utf8').replace('- Dreaming: off', '- Dreaming: on'));
+  // atomic lock: a live lock holder blocks a second run
+  fs.mkdirSync(path.join(D, '.claude/state'), { recursive: true }); fs.writeFileSync(path.join(D, '.claude/state/dream.lock'), String(process.pid));
+  check('a second run does not start while one holds the lock', /Not starting a second one/.test(dr([], { DREAM_FAKE_REPLY: reply }).stdout));
+  fs.rmSync(path.join(D, '.claude/state/dream.lock'));
+  // scheduling: line breaks refused, % escaped for cron
+  const NL = fs.mkdtempSync(path.join(os.tmpdir(), 'Quarterly\n* * * * * x #')); fs.cpSync(path.join(D, '.claude'), path.join(NL, '.claude'), { recursive: true });
+  const pn = spawnSync('node', [path.join(NL, '.claude/hooks/dream.mjs'), '--print-schedule'], { encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: NL } });
+  check('a folder name with a line break is refused for scheduling', pn.status !== 0 && /line break/.test(pn.stderr), pn.stdout + pn.stderr);
+  fs.rmSync(NL, { recursive: true, force: true });
+  const PC = fs.mkdtempSync(path.join(os.tmpdir(), '100% Revenue-')); fs.cpSync(path.join(D, '.claude'), path.join(PC, '.claude'), { recursive: true });
+  const pc = JSON.parse(spawnSync('node', [path.join(PC, '.claude/hooks/dream.mjs'), '--print-schedule'], { encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: PC } }).stdout);
+  check('% is escaped in the cron line', /100\\% Revenue/.test(pc.cron) && !/100% Revenue/.test(pc.cron), pc.cron);
+  fs.rmSync(PC, { recursive: true, force: true });
+  // a failed unschedule reports failure (a stand-in launchctl/crontab that refuses)
+  const FB = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-fake-'));
+  for (const b of ['launchctl', 'crontab', 'schtasks']) { fs.writeFileSync(path.join(FB, b), '#!/bin/sh\ncase "$1" in print|-l|/Query) echo listed; exit 0;; esac\necho refused >&2; exit 1\n'); fs.chmodSync(path.join(FB, b), 0o755); }
+  const un = dr(['--unschedule'], { PATH: `${FB}:${process.env.PATH}` });
+  check('a failed unschedule exits with an error, and the off switch is still set', un.status !== 0 && fs.existsSync(path.join(D, '.claude/state/dream-off.json')), un.stdout + un.stderr);
+  for (const p of [D, TR, FB]) fs.rmSync(p, { recursive: true, force: true });
+}
+
 // Evals scorer
 {
   const { parseExpected, scoreEval } = await import('./lib.mjs');

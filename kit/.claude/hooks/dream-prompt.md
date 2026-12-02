@@ -3,8 +3,8 @@ FOUNDATION-DREAM-RUN
 You are running the foundation's dream: a review of recent conversations, done while nobody is working. You write proposals only, and you change no file: you have read tools only. Your reply is the proposals file; a script checks it for personal details and saves it.
 
 ## Read
-1. `.claude/state/dream-input.md`: what people typed and what Claude replied in recent sessions in this folder, already redacted.
-2. `2-customer-value-model/ontology.md`, `CLAUDE.md`, every `3-intelligence/skills/*/SKILL.md`, `3-intelligence/people/`, `4-trust/decisions.md`, and the latest file in `_inbox/dreams/` if there is one (do not propose the same thing twice).
+1. The input file named at the end of these instructions: what people typed and what Claude replied in recent sessions in this folder, already scrubbed.
+2. `2-customer-value-model/ontology.md`, `CLAUDE.md`, every `3-intelligence/skills/*/SKILL.md`, `3-intelligence/people/`, `4-trust/decisions.md`, and the latest earlier proposals in `.claude/state/dreams/` or `_inbox/dreams/` if there are any (do not propose the same thing twice).
 
 ## Look for
 - **Recurring corrections:** the person corrects Claude the same way in two or more sessions ("no, active means…", "always check escalations"). Propose the definition, rule or skill step that would make the correction unnecessary.

@@ -20,7 +20,8 @@ Ask me these questions, one at a time. Wait for each answer.
 1. What is your name, your role and your company?
 2. What are your two or three priorities for the next 90 days?
 3. Who else will use this folder? For each person: name and role.
-4. Do you have existing files to bring in? If yes, where are they?
+4. Can our conversations with Claude include health, financial or other regulated personal data (for example patient or account details)? If yes, dreaming stays off (set `Regulated data: yes` and `Dreaming: off` in `4-trust/dreaming.md`).
+5. Do you have existing files to bring in? If yes, where are they?
 
 **Step 2. Find my first task.**
 Use the `find-next-task` skill (from the shared foundation plugin; if it is not installed yet, follow the steps in it from the kit repo's `plugin/skills/find-next-task/SKILL.md`). Walk through my last two weeks with me, score each task I name, and recommend one first task and a second choice. Save every candidate in `3-intelligence/task-candidates.md`. I choose the task.
@@ -62,7 +63,7 @@ Then ask me: "Is this better than before? Keep, change or drop?" Write my answer
 Then save this run as the skill's first test case: copy the input to `3-intelligence/skills/<task-name>/evals/first-run/input.md`, with private details changed. Ask me what a good result must include, must not include and must flag, and write my answers in `expected.md` with `written by:` and my name. Do not write the checklist yourself.
 
 **Step 8. Bring in my existing files.**
-If I gave you files in Step 1, question 4, do not move them yet. Make a table with three columns: the file, the layer it belongs to, and the reason. Mark a file as "unsure" if it fits two layers or none. Wait for my approval. Then copy the approved files into their folders, and copy the unsure files into `_inbox/`.
+If I gave you files in Step 1, question 5, do not move them yet. Make a table with three columns: the file, the layer it belongs to, and the reason. Mark a file as "unsure" if it fits two layers or none. Wait for my approval. Then copy the approved files into their folders, and copy the unsure files into `_inbox/`.
 
 **Step 9. Check for sensitive material.**
 Search the whole folder for passwords, tokens, API keys, `.env` files, login files and personal data about customers or patients. List each file and the reason. Do not open or print a secret value. Do not copy these files into the foundation.
@@ -81,7 +82,7 @@ Give me one page:
 - anything sensitive from Step 9
 - the second-choice task from `3-intelligence/task-candidates.md`, as the next task.
 
-Then turn on dreaming, as the kit does at install: run `node .claude/hooks/dream.mjs --schedule` (skip it only if I say no, and record that in `4-trust/decisions.md`). Then add one line to `4-trust/change-log.md` for this setup. Last, run `node .claude/hooks/check.mjs --live` and show me the result. Fix every FAIL line before you stop. The WARN lines are my next steps.
+Then, unless I answered yes to regulated data, turn on dreaming as the kit does at install: run `node .claude/hooks/dream.mjs --schedule`. Proposals stay on my computer (`.claude/state/dreams/`). Record the choice in `4-trust/decisions.md`. Then add one line to `4-trust/change-log.md` for this setup. Last, run `node .claude/hooks/check.mjs --live` and show me the result. Fix every FAIL line before you stop. The WARN lines are my next steps.
 
 Do not delete anything at any step.
 

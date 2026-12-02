@@ -1,10 +1,11 @@
-// The foundation's dream: reads recent sessions (redacted), compares them with the files, and proposes
-// improvements in _inbox/dreams/<date>-<time>.md. It never changes the foundation; the weekly review decides.
-// The model runs with read tools only; this script writes the file after scrubbing personal details.
+// The foundation's dream: reads recent sessions, compares them with the files, and proposes improvements.
+// It never changes the foundation; the weekly review decides. The model runs with read tools only; this
+// script scrubs its reply (best effort) and saves it, by default locally in .claude/state/dreams/.
+// Settings: 4-trust/dreaming.md (on/off, regulated data, where proposals go). Every run checks them first.
 //   node .claude/hooks/dream.mjs              run now (no cost when there are no new sessions)
 //   node .claude/hooks/dream.mjs --dry-run    build the input only; no model call
 //   node .claude/hooks/dream.mjs --schedule   run nightly at 02:00 on this computer
-//   node .claude/hooks/dream.mjs --unschedule turn it off, and remember that
+//   node .claude/hooks/dream.mjs --unschedule turn the schedule off, and remember that
 //   node .claude/hooks/dream.mjs --status
 import fs from 'node:fs';
 import os from 'node:os';
@@ -21,7 +22,7 @@ const args = process.argv.slice(2);
 const has = (f) => args.includes(f);
 const now = new Date();
 const today = now.toISOString().slice(0, 10);
-const stamp = `${today}-${now.toISOString().slice(11, 16).replace(':', '')}`;
+const runId = `${now.toISOString().slice(0, 19).replace(/[-:T]/g, '')}-${process.pid}-${crypto.randomBytes(2).toString('hex')}`;
 const id = crypto.createHash('sha1').update(root).digest('hex').slice(0, 8);
 const LABEL = `com.foundation.dream.${id}`;
 const plist = path.join(os.homedir(), 'Library/LaunchAgents', `${LABEL}.plist`);
@@ -31,114 +32,150 @@ const log = (what) => { try { fs.appendFileSync(path.join(root, '4-trust/change-
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const sq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
+// Settings from 4-trust/dreaming.md. A missing file means the kit defaults: on, not regulated, local.
+function settings() {
+  const s = { dreaming: 'on', regulated: 'no', proposals: 'local' };
+  try {
+    for (const line of fs.readFileSync(path.join(root, '4-trust/dreaming.md'), 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*-\s*(Dreaming|Regulated data|Proposals)\s*:\s*`?([a-z]+)`?/i);
+      if (m) s[{ dreaming: 'dreaming', 'regulated data': 'regulated', proposals: 'proposals' }[m[1].toLowerCase()]] = m[2].toLowerCase();
+    }
+  } catch {}
+  return s;
+}
+
 function scheduled() {
   if (process.platform === 'darwin') return spawnSync('launchctl', ['print', `gui/${process.getuid()}/${LABEL}`], { encoding: 'utf8' }).status === 0;
   if (process.platform === 'win32') return spawnSync('schtasks', ['/Query', '/TN', LABEL], { encoding: 'utf8' }).status === 0;
-  return (spawnSync('crontab', ['-l'], { encoding: 'utf8' }).stdout || '').includes(LABEL);
-}
-
-if (has('--status')) {
-  let last = null; try { last = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-last.json'), 'utf8')); } catch {}
-  console.log(JSON.stringify({ scheduled: scheduled(), turned_off: fs.existsSync(OFF), last_run: last ? new Date(last.ran).toISOString() : null, last_output: last?.output || null }, null, 2));
-  process.exit(0);
+  const r = spawnSync('crontab', ['-l'], { encoding: 'utf8' });
+  return r.status === 0 && (r.stdout || '').includes(LABEL);
 }
 
 function jobText() {
   const node = process.execPath, claude = which('claude'), script = path.join(dir, 'dream.mjs');
   const PATH = [path.dirname(node), claude && path.dirname(claude), '/usr/local/bin', '/usr/bin', '/bin'].filter(Boolean).join(':');
+  for (const v of [root, node, script, PATH]) if (/[\r\n]/.test(v)) throw new Error('a folder or program path contains a line break; dreaming cannot be scheduled safely for this folder');
+  const cronEsc = (s) => s.replace(/%/g, '\\%');   // % ends the command in a crontab line
   return {
     plist: `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n  <key>Label</key><string>${xml(LABEL)}</string>\n  <key>ProgramArguments</key><array><string>${xml(node)}</string><string>${xml(script)}</string></array>\n  <key>WorkingDirectory</key><string>${xml(root)}</string>\n  <key>EnvironmentVariables</key><dict><key>PATH</key><string>${xml(PATH)}</string></dict>\n  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>2</integer><key>Minute</key><integer>0</integer></dict>\n  <key>StandardOutPath</key><string>${xml(path.join(STATE, 'dream.out.log'))}</string>\n  <key>StandardErrorPath</key><string>${xml(path.join(STATE, 'dream.err.log'))}</string>\n</dict></plist>\n`,
-    cron: `0 2 * * * cd ${sq(root)} && PATH=${sq(PATH)} ${sq(node)} ${sq(script)} # ${LABEL}`,
+    cron: `0 2 * * * cd ${cronEsc(sq(root))} && PATH=${cronEsc(sq(PATH))} ${cronEsc(sq(node))} ${cronEsc(sq(script))} # ${LABEL}`,
   };
 }
-if (has('--print-schedule')) { console.log(JSON.stringify(jobText())); process.exit(0); }
+
+if (has('--print-schedule')) {
+  try { console.log(JSON.stringify(jobText())); } catch (e) { console.error(e.message); process.exit(1); }
+  process.exit(0);
+}
+
+if (has('--status')) {
+  let last = null; try { last = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-last.json'), 'utf8')); } catch {}
+  console.log(JSON.stringify({ settings: settings(), scheduled: scheduled(), turned_off: fs.existsSync(OFF), last_run: last ? new Date(last.ran).toISOString() : null, last_output: last?.output || null }, null, 2));
+  process.exit(0);
+}
 
 if (has('--schedule') || has('--unschedule')) {
   fs.mkdirSync(STATE, { recursive: true });
+  const st = settings();
+  if (has('--schedule') && st.dreaming !== 'on') { console.log(`Dreaming is off in 4-trust/dreaming.md${st.regulated === 'yes' ? ' (regulated data)' : ''}; not scheduled.`); process.exit(0); }
   if (has('--schedule') && has('--if-not-off') && (fs.existsSync(OFF) || scheduled())) { console.log(fs.existsSync(OFF) ? 'Dreaming was turned off for this folder; left off.' : 'Dreaming is already scheduled.'); process.exit(0); }
-  const node = process.execPath, claude = which('claude'), script = path.join(dir, 'dream.mjs');
-  const PATH = [path.dirname(node), claude && path.dirname(claude), '/usr/local/bin', '/usr/bin', '/bin'].filter(Boolean).join(':');
+  let job; try { if (has('--schedule')) job = jobText(); } catch (e) { console.error(e.message); process.exit(1); }
   let ok = true, msg = '';
   if (process.platform === 'darwin') {
     const uid = process.getuid();
-    spawnSync('launchctl', ['bootout', `gui/${uid}/${LABEL}`]);
-    if (has('--unschedule')) { try { fs.unlinkSync(plist); } catch {} }
-    else {
-      fs.mkdirSync(path.dirname(plist), { recursive: true });
-      fs.writeFileSync(plist, jobText().plist);
-      const r = spawnSync('launchctl', ['bootstrap', `gui/${uid}`, plist], { encoding: 'utf8' });
-      ok = r.status === 0; msg = r.stderr;
+    if (scheduled()) { const r = spawnSync('launchctl', ['bootout', `gui/${uid}/${LABEL}`], { encoding: 'utf8' }); if (r.status !== 0) { ok = false; msg = r.stderr; } }
+    if (has('--unschedule')) { try { fs.unlinkSync(plist); } catch (e) { if (e.code !== 'ENOENT') { ok = false; msg = e.message; } } }
+    else if (ok) {
+      fs.mkdirSync(path.dirname(plist), { recursive: true }); fs.writeFileSync(plist, job.plist);
+      const r = spawnSync('launchctl', ['bootstrap', `gui/${uid}`, plist], { encoding: 'utf8' }); ok = r.status === 0; msg = r.stderr;
     }
   } else if (process.platform === 'win32') {
-    const r = has('--unschedule') ? spawnSync('schtasks', ['/Delete', '/TN', LABEL, '/F'], { encoding: 'utf8' })
-      : spawnSync('schtasks', ['/Create', '/TN', LABEL, '/SC', 'DAILY', '/ST', '02:00', '/TR', `"${node}" "${script}"`, '/F'], { encoding: 'utf8' });
-    ok = r.status === 0 || has('--unschedule'); msg = r.stderr;
+    const r = has('--unschedule') ? (scheduled() ? spawnSync('schtasks', ['/Delete', '/TN', LABEL, '/F'], { encoding: 'utf8' }) : { status: 0 })
+      : spawnSync('schtasks', ['/Create', '/TN', LABEL, '/SC', 'DAILY', '/ST', '02:00', '/TR', `"${process.execPath}" "${path.join(dir, 'dream.mjs')}"`, '/F'], { encoding: 'utf8' });
+    ok = r.status === 0; msg = r.stderr || '';
   } else {
-    const cur = (spawnSync('crontab', ['-l'], { encoding: 'utf8' }).stdout || '').split('\n').filter((l) => l && !l.includes(LABEL));
-    if (!has('--unschedule')) cur.push(jobText().cron);
-    const r = spawnSync('crontab', ['-'], { input: cur.join('\n') + '\n', encoding: 'utf8' });
-    ok = r.status === 0; msg = r.stderr;
+    const r = spawnSync('crontab', ['-l'], { encoding: 'utf8' });
+    const none = r.status !== 0 && /no crontab/i.test(r.stderr || '');
+    if (r.status !== 0 && !none) { console.error(`Could not read the crontab, so it was not changed: ${(r.stderr || '').trim()}`); process.exit(1); }
+    const cur = (none ? '' : r.stdout || '').split('\n').filter((l) => l && !l.includes(LABEL));
+    if (!has('--unschedule')) cur.push(job.cron);
+    const w = spawnSync('crontab', ['-'], { input: cur.join('\n') + '\n', encoding: 'utf8' }); ok = w.status === 0; msg = w.stderr;
   }
-  if (has('--unschedule')) { fs.writeFileSync(OFF, JSON.stringify({ off_since: now.toISOString() })); console.log('Dreaming turned off for this folder. Install and upgrade will leave it off.'); process.exit(0); }
+  if (has('--unschedule')) {
+    fs.writeFileSync(OFF, JSON.stringify({ off_since: now.toISOString() }));   // every run checks this too
+    if (!ok || scheduled()) { console.error(`The schedule could not be removed (${String(msg).trim() || 'still listed'}). Dreaming is marked off, so a run that still starts will stop at once.`); process.exit(1); }
+    console.log('Dreaming turned off for this folder. Install and upgrade will leave it off.'); process.exit(0);
+  }
   try { fs.unlinkSync(OFF); } catch {}
   if (!ok || !scheduled()) { console.error(`Could not schedule dreaming: ${String(msg).trim() || 'the scheduler did not confirm the job'}`); process.exit(1); }
   console.log(`Dreaming scheduled nightly at 02:00 (${LABEL}).`);
   process.exit(0);
 }
 
-// One run at a time.
+// Every run, scheduled or by hand, checks the settings and the off switch first.
+const st = settings();
+if (st.dreaming !== 'on' || fs.existsSync(OFF)) { console.log(`Dreaming is off for this folder (${fs.existsSync(OFF) ? 'turned off' : '4-trust/dreaming.md'}). Nothing to do.`); process.exit(0); }
+
+// One run at a time: an exclusive lock file, recovered if its process is gone.
 fs.mkdirSync(STATE, { recursive: true });
 const LOCK = path.join(STATE, 'dream.lock');
-try {
-  const pid = Number(fs.readFileSync(LOCK, 'utf8'));
-  let alive = false; try { process.kill(pid, 0); alive = true; } catch {}
+const takeLock = () => { try { const fd = fs.openSync(LOCK, 'wx'); fs.writeSync(fd, String(process.pid)); fs.closeSync(fd); return true; } catch { return false; } };
+if (!takeLock()) {
+  let pid = 0; try { pid = Number(fs.readFileSync(LOCK, 'utf8')); } catch {}
+  let alive = false; try { if (pid) { process.kill(pid, 0); alive = true; } } catch {}
   if (alive) { console.log(`Another dream is running (process ${pid}). Not starting a second one.`); process.exit(0); }
-} catch {}
-fs.writeFileSync(LOCK, String(process.pid));
-const unlock = () => { try { if (fs.readFileSync(LOCK, 'utf8') === String(process.pid)) fs.unlinkSync(LOCK); } catch {} };
-process.on('exit', unlock);
+  try { fs.unlinkSync(LOCK); } catch {}
+  if (!takeLock()) { console.log('Another dream started at the same moment. Not starting a second one.'); process.exit(0); }
+}
+const perRun = (name) => path.join(STATE, `dream-${name}-${runId}`);
+const cleanup = () => { for (const f of ['input', 'pending', 'names']) for (const ext of ['.md', '.json']) { try { fs.unlinkSync(perRun(f) + ext); } catch {} } try { if (fs.readFileSync(LOCK, 'utf8') === String(process.pid)) fs.unlinkSync(LOCK); } catch {} };
+process.on('exit', cleanup);
 
-// Build the input.
-const d = spawnSync(process.execPath, [path.join(dir, 'dream-data.mjs'), ...(args.includes('--days') ? ['--days', args[args.indexOf('--days') + 1]] : []), ...(has('--all') ? ['--all'] : [])], { encoding: 'utf8', env: process.env });
+// Build the input for this run only.
+const d = spawnSync(process.execPath, [path.join(dir, 'dream-data.mjs'), ...(args.includes('--days') ? ['--days', args[args.indexOf('--days') + 1]] : []), ...(has('--all') ? ['--all'] : [])], { encoding: 'utf8', env: { ...process.env, DREAM_RUN_ID: runId } });
 let info; try { info = JSON.parse(d.stdout); } catch { console.error('dream-data failed:', (d.stderr || '').slice(0, 300)); process.exit(1); }
 if (!info.sessions.length) { console.log('No new sessions since the last dream. Nothing to do (no cost).'); process.exit(0); }
 if (has('--dry-run')) { console.log(JSON.stringify(info, null, 2)); process.exit(0); }
 
 // The model gets read tools only and no connected apps; its reply is the proposals file.
-const prompt = fs.readFileSync(path.join(dir, 'dream-prompt.md'), 'utf8') + `\n\nToday is ${today}. Sessions in the input: ${info.sessions.length}.\n`;
+const prompt = fs.readFileSync(path.join(dir, 'dream-prompt.md'), 'utf8') + `\n\nToday is ${today}. Sessions in the input: ${info.sessions.length}. The input file for this run is .claude/state/${path.basename(perRun('input'))}.md (read it instead of .claude/state/dream-input.md).\n`;
 const claude = which('claude') || 'claude';
-const r = spawnSync(claude, ['-p', prompt, '--setting-sources', 'project,local', '--tools', 'Read', 'Glob', 'Grep', '--strict-mcp-config'], { cwd: root, encoding: 'utf8', timeout: 900000, input: '', maxBuffer: 20 * 1024 * 1024 });
+// DREAM_FAKE_REPLY (tests only) stands in for the model's reply, so the writer can be tested at no cost.
+const r = process.env.DREAM_FAKE_REPLY !== undefined ? { status: 0, stdout: process.env.DREAM_FAKE_REPLY } : spawnSync(claude, ['-p', prompt, '--setting-sources', 'project,local', '--tools', 'Read', 'Glob', 'Grep', '--strict-mcp-config'], { cwd: root, encoding: 'utf8', timeout: 900000, input: '', maxBuffer: 20 * 1024 * 1024 });
 let body = String(r.stdout || '').trim();
 const start = body.indexOf('# Dream');
 if (r.status !== 0 || start < 0) {
-  console.error(`The dream did not produce a proposals file (exit ${r.status}, ${body.length} characters of output; output not logged).`);
+  console.error(`The dream did not produce a proposals file (exit ${r.status}, ${body.length} characters of output; output not kept).`);
   log(`Dream failed: no proposals (${info.sessions.length} session(s) read; output not kept)`);
   process.exit(1);
 }
 body = body.slice(start);
 
-// Scrub before anything reaches the repo: the same redaction as the input, health words, and the
-// names of people (not team members) who appear in the transcripts.
-const { redact, HEALTH, personNames } = await import('./dream-data.mjs');
-let team = [];
-try { team = fs.readdirSync(path.join(root, '3-intelligence/people')).map((f) => f.replace(/\.md$/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')); } catch {}
-const input = fs.readFileSync(path.join(STATE, 'dream-input.md'), 'utf8');
-let removed = 0;
-const count = (re, s) => (s.match(re) || []).length;
-let clean = redact(body);
-removed += count(/\[(email|link|address|number|id)\]/g, clean) - count(/\[(email|link|address|number|id)\]/g, body);
-removed += count(HEALTH, clean); clean = clean.replace(HEALTH, '[health detail]');
-for (const n of personNames(input, team)) { const re = new RegExp(`\\b${n}\\b`, 'g'); removed += count(re, clean); clean = clean.replace(re, '[name]'); }
-if (removed) clean += `\n\n_Removed before saving: ${removed} personal detail(s) (names, contact details, IDs or health details)._\n`;
+// Scrub again before saving (best effort): the same scrub as the input, with names from this run.
+const { scrub } = await import('./dream-data.mjs');
+let names = []; try { names = JSON.parse(fs.readFileSync(perRun('names') + '.json', 'utf8')); } catch {}
+const sc = scrub(body, names);
+let clean = sc.text;
+if (sc.removed) clean += `\n\n_Removed before saving: ${sc.removed} personal detail(s) (best effort; review before sharing)._\n`;
 
-const rel = `_inbox/dreams/${stamp}.md`;
-fs.mkdirSync(path.join(root, '_inbox/dreams'), { recursive: true });
-fs.writeFileSync(path.join(root, rel), clean + '\n');
+// Save: local by default; the folder must be a real folder inside the project; the file is new (never
+// overwritten, never through a link).
+const outDirRel = st.proposals === 'repo' ? '_inbox/dreams' : '.claude/state/dreams';
+const outDir = path.join(root, outDirRel);
+for (let p = root, parts = outDirRel.split('/'), i = 0; i < parts.length; i++) {
+  p = path.join(p, parts[i]);
+  try { if (fs.lstatSync(p).isSymbolicLink()) { console.error(`${outDirRel} contains a link; proposals not saved.`); process.exit(1); } } catch { break; }
+}
+fs.mkdirSync(outDir, { recursive: true });
+const real = fs.realpathSync(outDir);
+if (!real.startsWith(root + path.sep)) { console.error(`${outDirRel} resolves outside the project; proposals not saved.`); process.exit(1); }
+const rel = `${outDirRel}/${today}-${runId.slice(8, 14)}-${runId.slice(-4)}.md`;
+try { const fd = fs.openSync(path.join(root, rel), fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW || 0), 0o600); fs.writeSync(fd, clean + '\n'); fs.closeSync(fd); }
+catch (e) { console.error(`Could not create ${rel}: ${e.code || e.message}. Proposals not saved.`); process.exit(1); }
 const proposals = (clean.match(/^###\s+\d+\./gm) || []).length;
-// Mark only the sessions this run actually read as done.
+// Mark only what this run actually read.
 let done = {}; try { done = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-read.json'), 'utf8')); } catch {}
-try { Object.assign(done, JSON.parse(fs.readFileSync(path.join(STATE, 'dream-pending.json'), 'utf8'))); } catch {}
+try { Object.assign(done, JSON.parse(fs.readFileSync(perRun('pending') + '.json', 'utf8'))); } catch {}
 fs.writeFileSync(path.join(STATE, 'dream-read.json'), JSON.stringify(done));
-fs.writeFileSync(path.join(STATE, 'dream-last.json'), JSON.stringify({ ran: Date.now(), output: rel, sessions: info.sessions.length, proposals, removed }));
-log(`Dream: ${info.sessions.length} session(s) read, ${proposals} proposal(s) in ${rel}${removed ? `, ${removed} personal detail(s) removed` : ''}. Nothing changed; the weekly review decides`);
-console.log(`Dream done: ${proposals} proposal(s) in ${rel}${removed ? ` (${removed} personal detail(s) removed)` : ''}`);
+fs.writeFileSync(path.join(STATE, 'dream-last.json'), JSON.stringify({ ran: Date.now(), output: rel, sessions: info.sessions.length, proposals, removed: sc.removed }));
+log(`Dream: ${info.sessions.length} session(s) read, ${proposals} proposal(s) saved ${st.proposals === 'repo' ? 'to the repo' : 'locally'} (${rel}). Nothing changed; the weekly review decides`);
+console.log(`Dream done: ${proposals} proposal(s) in ${rel}${sc.removed ? ` (${sc.removed} personal detail(s) removed)` : ''}`);

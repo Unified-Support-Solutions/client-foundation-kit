@@ -16,7 +16,7 @@ The foundation gets better only when what the week taught is written back into i
 ## Step 1. Gather the evidence
 In Claude Code, run `node .claude/hooks/week-data.mjs` (add `--days 14` if the last review was two weeks ago). It prints the week's change log, results, decisions, terms to confirm, stale terms, inbox ideas, the last eval runs and the check's warnings. In Chat, ask the user to attach `4-trust/results.md`, `4-trust/change-log.md` and `2-customer-value-model/ontology.md`, and say that the review is less complete without the check.
 
-Also read the previous review in `4-trust/reviews/`, if there is one, and note which of its proposals were done. Then read the dream files listed in `dream_files_this_period` (`_inbox/dreams/`): their proposals come from past conversations. Check each one against the evidence, and carry the sound ones into Step 3 marked "from the dream". Drop any that repeat a proposal already decided.
+Also read the previous review in `4-trust/reviews/`, if there is one, and note which of its proposals were done. Then read the dream files listed in `dream_files_this_period` (local in `.claude/state/dreams/`, or `_inbox/dreams/` if the team shares them): their proposals come from past conversations. Check each one against the evidence, and carry the sound ones into Step 3 marked "from the dream". Drop any that repeat a proposal already decided.
 
 ## Step 2. What happened
 Write, short:
