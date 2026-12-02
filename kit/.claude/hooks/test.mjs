@@ -31,6 +31,12 @@ const FIXTURE_ONTOLOGY = `# Ontology (test fixture)
 const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'foundation-fixture-'));
 fs.cpSync(root, fixture, { recursive: true, filter: (src) => !src.includes(`${path.sep}.claude${path.sep}state`) && !src.includes(`${path.sep}.git${path.sep}`) });
 fs.writeFileSync(path.join(fixture, '2-customer-value-model/ontology.md'), FIXTURE_ONTOLOGY);
+// The tests run against known trust files, not the client's own (which hold real rows and settings).
+fs.writeFileSync(path.join(fixture, '4-trust/actions.md'), '# Actions in outside systems\n\n| When (UTC) | App | Action | Record | Result | Session |\n|---|---|---|---|---|---|\n');
+fs.writeFileSync(path.join(fixture, '4-trust/dreaming.md'), '# Dreaming\n\n- Dreaming: on\n- Regulated data: no\n- Regulated approved by: none\n- Proposals: local\n');
+fs.writeFileSync(path.join(fixture, '4-trust/read-operations.md'), '# Read operations\n\n');
+fs.writeFileSync(path.join(fixture, '4-trust/system-access.md'), '# System access\n\n| System | Connector | Read | Write | Approver | Notes |\n|---|---|---|---|---|---|\n');
+fs.rmSync(path.join(fixture, '_inbox/dreams'), { recursive: true, force: true });
 fs.mkdirSync(path.join(fixture, '3-intelligence/skills/sample-task'), { recursive: true });
 fs.writeFileSync(path.join(fixture, '3-intelligence/skills/sample-task/SKILL.md'), '---\nname: sample-task\ndescription: Use when testing.\n---\n');
 process.on('exit', () => fs.rmSync(fixture, { recursive: true, force: true }));
@@ -120,6 +126,15 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   check('action log reads {success: true, error: null} as done', /\| done \|/.test(l2), l2);
   run('action-log.mjs', { hook_event_name: 'PostToolUseFailure', tool_name: 'mcp__crm__update_record', tool_input: { record_id: 'R-78' }, error: 'boom', session_id: 's' });
   check('a failed tool call (PostToolUseFailure) is logged as an error', /record_id=R-78 .*\| error \|/.test(fs.readFileSync(f, 'utf8')));
+  const lastRow = () => fs.readFileSync(f, 'utf8').trim().split('\n').pop();
+  al('mcp__crm__update_record', { record_id: 'R-80' }, {});
+  check('10: an empty result is logged as unknown, not done', /R-80 .*\| unknown \|/.test(lastRow()), lastRow());
+  al('mcp__crm__update_record', { record_id: 'R-81' }, { content: [{ type: 'text', text: '{"result":{"success":false,"message":"locked"}}' }] });
+  check('10: a nested success:false inside the text is an error', /R-81 .*\| error \|/.test(lastRow()), lastRow());
+  al('mcp__crm__update_record', { record_id: 'R-82' }, { content: [{ type: 'text', text: 'Failed: rate limit reached' }] });
+  check('10: a "Failed:" message is an error', /R-82 .*\| error \|/.test(lastRow()), lastRow());
+  al('mcp__crm__update_record', { record_id: 'R-83' }, { content: [{ type: 'text', text: 'Record updated successfully' }] });
+  check('10: a plain success message is done', /R-83 .*\| done \|/.test(lastRow()), lastRow());
 }
 
 // Working note shows in the briefing
@@ -213,14 +228,18 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
 // Classifier and exact access rows (review findings 4 and 5)
 {
   const { isConnectorWrite } = await import('./lib.mjs');
-  for (const [t, want] of [['fetch_and_delete_message', true], ['resolve_and_archive', true], ['query', true], ['get_or_init_record', true], ['get_contact', true], ['search_crm_objects', false], ['get_thread', false], ['send_message', true], ['frobnicate', true]])
-    check(`classifier: ${t} is ${want ? 'a change (asks)' : 'a known read'}`, isConnectorWrite(t) === want);
-  check('classifier: a known read with operation=update is a change', isConnectorWrite('get_crm_objects', { operation: 'update' }) === true);
-  check('classifier: a known read with operation=list stays a read', isConnectorWrite('get_crm_objects', { operation: 'list' }) === false);
-  fs.appendFileSync(path.join(fixture, '4-trust/read-operations.md'), '- frobnicate\n');
+  for (const [srv, t, want] of [['hubspot', 'fetch_and_delete_message', true], ['hubspot', 'resolve_and_archive', true], ['hubspot', 'query', true], ['hubspot', 'get_or_init_record', true], ['hubspot', 'get_contact', true], ['claude_ai_HubSpot', 'search_crm_objects', false], ['claude_ai_Gmail', 'get_thread', false], ['slack', 'send_message', true], ['hubspot', 'frobnicate', true]])
+    check(`classifier: ${srv}/${t} is ${want ? 'a change (asks)' : 'a known read'}`, isConnectorWrite(t, {}, srv) === want);
+  // Third review, finding 6: reads are known per connector, and a nested operation counts.
+  check('classifier: a HubSpot read name on an unlisted connector asks', isConnectorWrite('get_document', {}, 'unlisted') === true);
+  check('classifier: a known read with a nested delete is a change', isConnectorWrite('search_crm_objects', { request: { body: { action: 'delete' } } }, 'claude_ai_HubSpot') === true);
+  check('classifier: a known read with operation=update is a change', isConnectorWrite('get_crm_objects', { operation: 'update' }, 'hubspot') === true);
+  check('classifier: a known read with operation=list stays a read', isConnectorWrite('get_crm_objects', { operation: 'list' }, 'hubspot') === false);
+  fs.appendFileSync(path.join(fixture, '4-trust/read-operations.md'), '- othertool: frobnicate\n');
   const sgr = (tool) => { const r = run('system-guard.mjs', { tool_name: tool }); try { return JSON.parse(r.stdout).hookSpecificOutput.permissionDecision; } catch { return 'allow'; } };
   check("classifier: an operation on the company's own read list passes as a read", sgr('mcp__othertool__frobnicate') === 'allow', sgr('mcp__othertool__frobnicate'));
   check('classifier: an operation on no list asks', sgr('mcp__othertool__frobnicate_more') === 'ask', sgr('mcp__othertool__frobnicate_more'));
+  check("classifier: the company's read entry covers only its own connector", sgr('mcp__thirdtool__frobnicate') === 'ask', sgr('mcp__thirdtool__frobnicate'));
   fs.appendFileSync(path.join(fixture, '4-trust/system-access.md'), '| CRM | crm | no | yes | Dana | |\n');
   const sg = (tool) => { const r = run('system-guard.mjs', { tool_name: tool }); try { return JSON.parse(r.stdout).hookSpecificOutput.permissionDecision; } catch { return 'allow'; } };
   check('access rows match exactly: an unlisted server with "crm" in its name asks', sg('mcp__unlisted_crm_archive__delete_record') === 'ask', sg('mcp__unlisted_crm_archive__delete_record'));
@@ -339,7 +358,71 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   for (const b of ['launchctl', 'crontab', 'schtasks']) { fs.writeFileSync(path.join(FB, b), '#!/bin/sh\ncase "$1" in print|-l|/Query) echo listed; exit 0;; esac\necho refused >&2; exit 1\n'); fs.chmodSync(path.join(FB, b), 0o755); }
   const un = dr(['--unschedule'], { PATH: `${FB}:${process.env.PATH}` });
   check('a failed unschedule exits with an error, and the off switch is still set', un.status !== 0 && fs.existsSync(path.join(D, '.claude/state/dream-off.json')), un.stdout + un.stderr);
+  // Third review (v0.6.0)
+  fs.rmSync(path.join(D, '.claude/state/dream-off.json'), { force: true });
+  const dm = path.join(D, '4-trust/dreaming.md'); const dmOrig = fs.readFileSync(dm, 'utf8');
+  let n = 0; const fresh = () => sess(`s${++n}.jsonl`, `Session number ${n} about TOPIC-${n}.`);
+  fs.rmSync(dm); fresh();
+  check('3: with no dreaming policy file, dreaming is off', /off for this folder/.test(dr([], { DREAM_FAKE_REPLY: reply }).stdout));
+  fs.writeFileSync(dm, dmOrig.replace(/- Regulated data: no\r?\n/, ''));
+  check('3: with no regulated-data answer, dreaming is off', /does not say whether the data is regulated/.test(dr([], { DREAM_FAKE_REPLY: reply }).stdout));
+  fs.writeFileSync(dm, dmOrig.replace('- Regulated data: no', '- Regulated data: yes'));
+  check('3: regulated data without a named approval keeps dreaming off', /without a named approval/.test(dr([], { DREAM_FAKE_REPLY: reply }).stdout));
+  fs.writeFileSync(dm, dmOrig.replace('- Regulated data: no', '- Regulated data: yes').replace('- Regulated approved by: none', '- Regulated approved by: Dana Reyes'));
+  const appr = dr([], { DREAM_FAKE_REPLY: reply });
+  check('3: regulated data with a named approval runs', /Dream done/.test(appr.stdout), appr.stdout + appr.stderr);
+  fs.writeFileSync(dm, dmOrig);
+  // 4: in a git repo, proposals are saved only where git really ignores them
+  spawnSync('git', ['init', '-q'], { cwd: D }); fs.writeFileSync(path.join(D, '.gitignore'), 'CLAUDE.local.md\n'); fresh();
+  const notIgn = dr([], { DREAM_FAKE_REPLY: reply });
+  check('4: proposals are not saved when git does not ignore their folder', notIgn.status !== 0 && /not ignored by git/.test(notIgn.stderr), notIgn.stdout + notIgn.stderr);
+  fs.writeFileSync(path.join(D, '.gitignore'), 'CLAUDE.local.md\n.claude/state/\n');
+  const ign = dr([], { DREAM_FAKE_REPLY: reply });
+  check('4: proposals are saved when git ignores their folder', /Dream done/.test(ign.stdout), ign.stdout + ign.stderr);
+  fs.rmSync(path.join(D, '.git'), { recursive: true, force: true });
+  // 8: the history boundary is kept; an older unseen session is read only with --all
+  check('8: the history boundary is saved', fs.existsSync(path.join(D, '.claude/state/dream-boundary.json')));
+  sess('late-old.jsonl', 'A 2021 session found late, about LATE-OLD.', new Date('2021-06-01'));
+  const dry8 = dr(['--dry-run']).stdout;
+  check('8: an unseen session older than the boundary is not read', !dry8.includes('late-old'), dry8.slice(0, 300));
+  const all8 = dr(['--dry-run', '--all']);
+  check('8: --all reads it', /late-old/.test(all8.stdout), all8.stdout.slice(0, 300));
+  // 7: lock states
+  const LK = path.join(D, '.claude/state/dream.lock'); fresh();
+  fs.writeFileSync(LK, '');
+  check('7: an empty, new lock counts as a run starting', /running or starting/.test(dr([], { DREAM_FAKE_REPLY: reply }).stdout));
+  fs.writeFileSync(LK, '999999'); const old = new Date(Date.now() - 3600e3); fs.utimesSync(LK, old, old);
+  const stale = dr([], { DREAM_FAKE_REPLY: reply });
+  check('7: a stale lock from a dead run is recovered', /Dream done/.test(stale.stdout) && !fs.existsSync(LK), stale.stdout + stale.stderr);
+  fresh();
+  const { spawn } = await import('node:child_process');
+  const runAsync = () => new Promise((res) => { const c = spawn('node', [path.join(D, '.claude/hooks/dream.mjs')], { env: { ...env, DREAM_FAKE_REPLY: reply } }); let o = ''; c.stdout.on('data', (x) => (o += x)); c.on('close', () => res(o)); });
+  const before7 = fs.readdirSync(path.join(D, '.claude/state/dreams')).length;
+  const outs = await Promise.all([runAsync(), runAsync(), runAsync()]);
+  const done7 = outs.filter((o) => /Dream done/.test(o)).length;
+  check('7: three runs started together produce one dream', done7 === 1 && fs.readdirSync(path.join(D, '.claude/state/dreams')).length === before7 + 1, outs.join(' / '));
+  // 5: a linked .claude/state is refused before anything is written
+  const OUT5 = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-st-')); fs.rmSync(path.join(D, '.claude/state'), { recursive: true, force: true }); fs.symlinkSync(OUT5, path.join(D, '.claude/state')); fresh();
+  const l5 = dr([], { DREAM_FAKE_REPLY: reply });
+  check('5: a linked .claude/state gets no writes', l5.status !== 0 && fs.readdirSync(OUT5).length === 0, l5.stdout + l5.stderr + fs.readdirSync(OUT5).join(','));
+  fs.rmSync(path.join(D, '.claude/state')); fs.rmSync(OUT5, { recursive: true, force: true });
   for (const p of [D, TR, FB]) fs.rmSync(p, { recursive: true, force: true });
+}
+
+// 9: checkpoint offsets index the original text, so scrubbing never shifts what is read next
+{
+  const dd = await import('./dream-data.mjs?ck' + Date.now());
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'dr-off-'));
+  // A name repeated early in the session; the first run does not know it, later runs do. If offsets
+  // indexed the scrubbed text, the shorter scrubbed text would make the next run skip unread text.
+  const tag = (i) => 'zq' + [...i.toString(26).padStart(3, '0')].map((c) => String.fromCharCode(97 + parseInt(c, 26))).join('');
+  const TAGS = Array.from({ length: 480 }, (_, i) => tag(i));
+  fs.writeFileSync(path.join(T, 'big.jsonl'), JSON.stringify({ type: 'user', message: { content: TAGS.map((t) => `Bartholomew Featherstonehaugh called again about ${t}.`).join(' ') } }) + '\n');
+  let done = {}, all = '';
+  for (let i = 0; i < 12; i++) { const r = dd.buildInput({ since: 0, done, transcripts: T, names: i === 0 ? [] : ['Bartholomew Featherstonehaugh'] }); if (!r.used.length) break; all += r.text; done = { ...done, ...r.processed }; }
+  const bad = TAGS.filter((t) => all.split(t).length - 1 !== 1);
+  check('9: across runs every part of a long session is read exactly once', bad.length === 0, `${bad.length} parts read zero or several times, e.g. ${bad.slice(0, 3).join(', ')}`);
+  fs.rmSync(T, { recursive: true, force: true });
 }
 
 // The check evaluates matchers and commands as Claude Code does; the session log is per session (findings 13, 17)
@@ -355,6 +438,15 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   check('the check fails a registration that only mentions the file', /FAIL\s+PreToolUse -> guard\.mjs is not registered as a command/.test(ck()));
   fs.writeFileSync(sp, orig); fs.writeFileSync(path.join(W, '.claude/settings.local.json'), '{"disableAllHooks": true}');
   check('the check reads disableAllHooks from local settings', /FAIL\s+local settings .*disableAllHooks/.test(ck()));
+  // 11: the check reads the effective sandbox and its write protection
+  fs.writeFileSync(path.join(W, '.claude/settings.local.json'), '{"sandbox": {"enabled": false}}');
+  check('11: the check sees the sandbox turned off in local settings', /FAIL\s+the Bash sandbox is turned off in \.claude\/settings\.local\.json/.test(ck()));
+  fs.writeFileSync(path.join(W, '.claude/settings.local.json'), '{}');
+  const st11 = JSON.parse(orig); st11.sandbox.filesystem.denyWrite = st11.sandbox.filesystem.denyWrite.filter((x) => !x.includes('system-access')); fs.writeFileSync(sp, JSON.stringify(st11));
+  check('11: the check fails a sandbox that does not protect system-access.md', /FAIL\s+Bash sandbox is on, but .*system-access\.md/.test(ck()));
+  const st12 = JSON.parse(orig); for (const g of st12.hooks.PreToolUse) if (JSON.stringify(g).includes('system-guard')) g.matcher = 'mcp__crm__.*'; fs.writeFileSync(sp, JSON.stringify(st12));
+  check('11: the check fails a connector matcher that covers only one connector', /FAIL\s+PreToolUse -> system-guard\.mjs is registered, but its matcher does not match .*claude_ai_HubSpot/.test(ck()));
+  fs.writeFileSync(sp, orig);
   fs.rmSync(path.join(W, '.claude/settings.local.json'));
   // two overlapping sessions: each logs its own Edits
   const runIn = (f, input) => spawnSync('node', [path.join(W, '.claude/hooks', f)], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: W } });

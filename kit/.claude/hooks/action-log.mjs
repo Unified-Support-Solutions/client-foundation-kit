@@ -8,7 +8,7 @@ import { ROOT, readStdin, isConnectorWrite } from './lib.mjs';
 
 const { tool_name = '', tool_input = {}, tool_response, session_id = '', hook_event_name = '' } = readStdin();
 const m = tool_name.match(/^mcp__(.+?)__(.+)$/);
-if (!m || !isConnectorWrite(m[2], tool_input)) process.exit(0);
+if (!m || !isConnectorWrite(m[2], tool_input, m[1])) process.exit(0);
 
 // Only an identifier is recorded, and only if its value looks like one: no spaces, short, letters, digits
 // and _ . : - only. A name, title, path or sentence is never recorded, whatever the parameter is called.
@@ -29,16 +29,29 @@ for (const k of ['field', 'property', 'property_name', 'fieldName']) { const v =
 if (!fieldList.length) fieldList = Object.keys(tool_input || {}).filter((k) => !ID_KEY.test(k) && !['value', 'values'].includes(k));
 const clean = (v) => String(v).replace(/[\r\n|]+/g, ' ').slice(0, 80);
 const fields = [...new Set(fieldList.filter((f) => NAME.test(f)))].slice(0, 8).join(', ');
-// Result: done, error, or unknown. Only a clear failure signal counts as an error.
-const resp = tool_response;
-const obj = typeof resp === 'object' && resp !== null ? resp : (() => { try { return JSON.parse(resp); } catch { return null; } })();
-let result = 'unknown';
-if (hook_event_name === 'PostToolUseFailure') result = 'error';
-else if (obj) {
-  const st = Number(obj.status ?? obj.statusCode);
-  if (obj.isError === true || obj.is_error === true || obj.success === false || (obj.error !== undefined && obj.error !== null && obj.error !== '' && obj.error !== false) || (st >= 400 && st < 600)) result = 'error';
-  else result = 'done';
-} else if (typeof resp === 'string') result = /^\s*error\b/i.test(resp) ? 'error' : 'done';
+// Result: done only with positive evidence, error with a clear failure signal, otherwise unknown.
+// MCP results usually wrap the tool's answer in content[].text, often itself JSON: look inside.
+const FAIL = /\b(fail(ed|ure|s)?|error|refused|denied|invalid|not found|unauthori[sz]ed|forbidden|rejected|conflict|timed? ?out)\b/i;
+const OK = /\b(updated|created|deleted|sent|saved|success(ful(ly)?)?|succeeded|done|ok|completed|archived|added|removed)\b/i;
+function verdict(v, depth = 0) {
+  if (v === null || v === undefined || depth > 8) return 'unknown';
+  if (typeof v === 'string') {
+    const t = v.trim(); if (!t) return 'unknown';
+    if (/^[[{]/.test(t)) { try { return verdict(JSON.parse(t), depth + 1); } catch {} }
+    return FAIL.test(t) ? 'error' : OK.test(t) ? 'done' : 'unknown';
+  }
+  if (Array.isArray(v)) { const r = v.map((x) => verdict(x, depth + 1)); return r.includes('error') ? 'error' : r.includes('done') ? 'done' : 'unknown'; }
+  if (typeof v === 'object') {
+    const st = Number(v.status ?? v.statusCode);
+    if (v.isError === true || v.is_error === true || v.success === false || v.ok === false || (v.error !== undefined && v.error !== null && v.error !== '' && v.error !== false) || (st >= 400 && st < 600)) return 'error';
+    const inner = ['content', 'text', 'result', 'data', 'message'].map((k) => (k in v ? verdict(v[k], depth + 1) : 'unknown'));
+    if (inner.includes('error')) return 'error';
+    if (v.success === true || v.ok === true || (st >= 200 && st < 300) || inner.includes('done')) return 'done';
+    return 'unknown';
+  }
+  return 'unknown';
+}
+const result = hook_event_name === 'PostToolUseFailure' ? 'error' : verdict(tool_response);
 
 const file = path.join(ROOT, '4-trust/actions.md');
 const header = '# Actions in outside systems\n\nOne row per change Claude made in a connected app, written automatically. No content is recorded. Before repeating a change, check here: if the same action on the same record is already "done", do not do it again.\n\n| When (UTC) | App | Action | Record | Result | Session |\n|---|---|---|---|---|---|\n';

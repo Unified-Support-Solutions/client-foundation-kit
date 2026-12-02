@@ -29,7 +29,8 @@ const apply = args.includes('--apply');
 const upgrade = args.includes('--upgrade');
 const noDream = args.includes('--no-dream');
 const regulated = args.includes('--regulated');
-const TOOL = (rel) => rel.startsWith(path.join('.claude', 'hooks') + path.sep) || rel === path.join('.claude', 'install.mjs') || rel === path.join('.claude', 'KIT_VERSION');
+const KNOWN_HASHES = path.join('.claude', 'kit-known-hashes.json');   // the kit's release record: always replaced, never the client's
+const TOOL = (rel) => rel.startsWith(path.join('.claude', 'hooks') + path.sep) || rel === path.join('.claude', 'install.mjs') || rel === path.join('.claude', 'KIT_VERSION') || rel === KNOWN_HASHES;
 const targetArg = args.find((a) => !a.startsWith('--'));
 if (!targetArg) {
   console.log('Usage: node .claude/install.mjs <target-folder> [--apply]');
@@ -81,8 +82,11 @@ const copy = (rel) => { guardWrite(rel); fs.mkdirSync(path.dirname(path.join(dst
 // Fingerprints of the kit's own tools as installed, so an upgrade can tell a client's edit from an old kit file.
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const MANIFEST = path.join('.claude', 'kit-manifest.json');
-let manifest = {}; try { manifest = JSON.parse(read(dst, MANIFEST)).files || {}; } catch {}
+let manifest = {}, clientOwned = new Set();
+try { const m = JSON.parse(read(dst, MANIFEST)); manifest = m.files || {}; clientOwned = new Set(m.client_owned || []); } catch {}
 const newManifest = {};
+const newClientOwned = new Set();
+const refused = [];
 const backup = (rel) => { const b = path.join('.claude', 'state', 'upgrade-backup', stampDir, rel); guardWrite(b); fs.mkdirSync(path.dirname(path.join(dst, b)), { recursive: true }); guardWrite(b); fs.copyFileSync(path.join(dst, rel), path.join(dst, b)); };
 // Fingerprints of every released kit version, for installs made before fingerprints existed.
 let known = {}; try { known = JSON.parse(read(src, path.join('.claude', 'kit-known-hashes.json'))).files || {}; } catch {}
@@ -90,11 +94,14 @@ const stampDir = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 
 for (const rel of files) {
   if (TOOL(rel)) newManifest[rel.split(path.sep).join('/')] = sha(read(src, rel));
-  if (!inside(rel)) { plan.conflict.push(`${rel}: refused, because the path leads outside the client folder (a symlink). Nothing written there.`); continue; }
+  if (!inside(rel)) { refused.push(rel); plan.conflict.push(`${rel}: refused, because the path leads outside the client folder (a symlink). Nothing written there.`); continue; }
   if (upgrade && TOOL(rel) && exists(rel) && read(src, rel) !== read(dst, rel)) {
     const key = rel.split(path.sep).join('/'), cur = sha(read(dst, rel));
-    if (manifest[key] && manifest[key] !== cur) { plan.conflict.push(`${rel}: you changed this kit file since it was installed. Kept yours; the new version is in the kit at the same path.`); newManifest[key] = manifest[key]; continue; }
-    if (!manifest[key] && !(known[key] || []).includes(cur)) { plan.conflict.push(`${rel}: no install fingerprint, and it matches no released kit version, so it may be your edit. Kept yours; the new version is in the kit at the same path.`); newManifest[key] = cur; continue; }
+    if (rel === KNOWN_HASHES) { plan.update.push(rel); actions.push(() => copy(rel)); continue; }
+    // A file the client owns (edited, or unrecognised on a legacy install) stays theirs on every upgrade.
+    if (clientOwned.has(key)) { plan.conflict.push(`${rel}: yours (recorded as client-owned). Kept; the new version is in the kit at the same path.`); newClientOwned.add(key); delete newManifest[key]; continue; }
+    if (manifest[key] && manifest[key] !== cur) { plan.conflict.push(`${rel}: you changed this kit file since it was installed. Kept yours, and recorded it as yours; the new version is in the kit at the same path.`); newClientOwned.add(key); delete newManifest[key]; continue; }
+    if (!manifest[key] && !(known[key] || []).includes(cur)) { plan.conflict.push(`${rel}: no install fingerprint, and it matches no released kit version, so it may be your edit. Kept yours, and recorded it as yours; the new version is in the kit at the same path.`); newClientOwned.add(key); delete newManifest[key]; continue; }
     plan.update.push(manifest[key] ? rel : `${rel} (matched a released kit version; the old file is backed up in .claude/state/upgrade-backup/)`);
     actions.push(() => { backup(rel); copy(rel); });
     continue;
@@ -148,13 +155,13 @@ for (const rel of files) {
     // (denyWrite / denyRead), and never change the rest of theirs.
     if (ours.sandbox && !theirs.sandbox) { theirs.sandbox = ours.sandbox; added.push('the Bash sandbox'); }
     else if (ours.sandbox && theirs.sandbox) {
+      if (theirs.sandbox.enabled === false) plan.conflict.push(`${rel}: your settings turn the Bash sandbox off, so shell writes to the trust files are not blocked. Left as yours; turn it on to get that protection.`);
       for (const k of ['denyWrite', 'denyRead']) {
         const mine = ours.sandbox.filesystem?.[k] || []; theirs.sandbox.filesystem = theirs.sandbox.filesystem || {};
         const have = new Set(theirs.sandbox.filesystem[k] || []); const extra = mine.filter((x) => !have.has(x));
         if (extra.length) { theirs.sandbox.filesystem[k] = [...(theirs.sandbox.filesystem[k] || []), ...extra]; added.push(`${extra.length} sandbox ${k} path(s)`); }
       }
     }
-    else if (ours.sandbox && theirs.sandbox && theirs.sandbox.enabled === false) plan.conflict.push(`${rel}: your settings turn the Bash sandbox off. The kit recommends it on; left as yours.`);
     if (added.length) { plan.merge.push(`${rel}: add ${added.join(', ')}; existing settings stay`); actions.push(() => write(rel, JSON.stringify(theirs, null, 2) + '\n')); }
     else plan.keep.push(`${rel} (foundation hooks, rules and sandbox already present)`);
     continue;
@@ -209,22 +216,30 @@ if (!apply) {
 for (const a of actions) { try { a(); } catch (e) { console.error(e.message); } }
 // --regulated: this foundation's conversations can hold regulated personal data, so dreaming starts off.
 if (regulated) { try { const f = path.join('4-trust', 'dreaming.md'); write(f, read(dst, f).replace(/^(\s*-\s*Dreaming\s*:\s*)`?on`?/im, '$1off').replace(/^(\s*-\s*Regulated data\s*:\s*)`?no`?/im, '$1yes')); console.log('Regulated data: dreaming set to off in 4-trust/dreaming.md.'); } catch (e) { console.error(e.message); } }
-try { write(MANIFEST, JSON.stringify({ kit_version: (() => { try { return read(src, path.join('.claude', 'KIT_VERSION')).trim(); } catch { return 'unknown'; } })(), files: newManifest }, null, 2) + '\n'); } catch (e) { console.error(e.message); }
+for (const k of clientOwned) if (!newClientOwned.has(k)) { try { if (sha(read(dst, k)) !== sha(read(src, k))) newClientOwned.add(k); } catch { newClientOwned.add(k); } }
+try { write(MANIFEST, JSON.stringify({ client_owned: [...newClientOwned].sort(), kit_version: (() => { try { return read(src, path.join('.claude', 'KIT_VERSION')).trim(); } catch { return 'unknown'; } })(), files: newManifest }, null, 2) + '\n'); } catch (e) { console.error(e.message); }
 // Privacy ignore rules must take effect in git, not just appear in .gitignore (a later "!" rule wins).
 let privacyOk = true;
 if (spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: dst, encoding: 'utf8' }).stdout.trim() === 'true') {
-  const probe = ['CLAUDE.local.md', '.claude/state/x'];
+  const probe = ['CLAUDE.local.md', '.claude/state/x', '.claude/state/dreams/proposal.md', '.claude/state/dream-input-run.md', '.claude/state/dream-names-run.json'];
   const leaks = () => probe.filter((f) => spawnSync('git', ['check-ignore', '-q', '--no-index', f], { cwd: dst }).status !== 0);
-  if (leaks().length) {
-    try { write('.gitignore', (exists('.gitignore') ? read(dst, '.gitignore').replace(/\s*$/, '\n') : '') + '\n# Five-layer foundation: privacy rules (added again so they take effect)\nCLAUDE.local.md\n.claude/state/\n'); } catch (e) { console.error(e.message); }
-    const still = leaks();
-    if (still.length) { privacyOk = false; console.error(`Privacy rules do not take effect for: ${still.join(', ')}. Dreaming is not scheduled until they do.`); }
-    else console.log('.gitignore: privacy rules added again at the end so they take effect (an earlier "!" rule had cancelled them).');
-  }
+  const hadLeaks = leaks().length > 0;
+  if (hadLeaks) { try { write('.gitignore', (exists('.gitignore') ? read(dst, '.gitignore').replace(/\s*$/, '\n') : '') + '\n# Five-layer foundation: privacy rules (added again so they take effect)\nCLAUDE.local.md\n.claude/state/\n.claude/state/**\n'); } catch (e) { console.error(e.message); } }
+  // Checked every time: an ignore rule does not untrack a file git already tracks.
+  const still = leaks();
+  const tracked = spawnSync('git', ['ls-files', '.claude/state', 'CLAUDE.local.md'], { cwd: dst, encoding: 'utf8' }).stdout.trim();
+  if (tracked) still.push(`already tracked by git: ${tracked.split('\n').join(', ')} (remove with git rm --cached)`);
+  if (still.length) { privacyOk = false; console.error(`Privacy rules do not take effect for: ${still.join(', ')}. Dreaming is not scheduled until they do.`); }
+  else if (hadLeaks) console.log('.gitignore: privacy rules added again at the end so they take effect (an earlier "!" rule had cancelled them).');
 }
-if (dreamPlanned && privacyOk) {
+// 0.6.0: read-operations.md entries are "connector: operation". Older bare entries no longer pass as reads.
+if (upgrade) { try { const old = read(dst, path.join('4-trust', 'read-operations.md')).split(/\r?\n/).filter((l) => /^\s*-\s*`?[a-z0-9_]+`?\s*$/i.test(l)); if (old.length) console.error(`Needs you: 4-trust/read-operations.md has ${old.length} entr${old.length === 1 ? 'y' : 'ies'} in the old format (${old.map((l) => l.trim()).slice(0, 3).join(', ')}). Write each as "- connector: operation"; until then those operations ask before they run.`); } catch {} }
+const unsafeRun = refused.length > 0 || !safe(path.join('.claude', 'hooks', 'dream.mjs')) || !safe(path.join('.claude', 'state'));
+if (dreamPlanned && unsafeRun) console.error('Dreaming not scheduled: part of the installation path was refused (a symlink or a path outside the folder).');
+if (dreamPlanned && privacyOk && !unsafeRun) {
   const s = spawnSync(process.execPath, [path.join(dst, '.claude/hooks/dream.mjs'), '--schedule', '--if-not-off'], { cwd: dst, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dst } });
   console.log((s.stdout || s.stderr || '').trim());
 }
 console.log(upgrade ? `\nUpgraded. Only the kit's own tools were replaced; your content was not changed, and nothing was deleted.` : `\nInstalled. Nothing was overwritten or deleted.`);
 console.log(`Next: open Claude Code inside ${dst} (not a folder above it), then run: node .claude/hooks/check.mjs`);
+if (refused.length) { console.error(`${refused.length} path(s) were refused (symlinks or paths outside the folder). The installation is incomplete.`); process.exit(2); }

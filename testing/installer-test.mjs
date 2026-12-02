@@ -26,6 +26,18 @@ const outsideFiles = (d) => { const out = []; const w = (p) => { for (const e of
   check('legacy upgrade keeps an edited file that matches no release', /client edit/.test(fs.readFileSync(path.join(C, '.claude/hooks/guard.mjs'), 'utf8')), r.stdout.slice(0, 300));
   check('legacy upgrade replaces an untouched file that matches a release', fs.readFileSync(path.join(C, '.claude/hooks/lib.mjs'), 'utf8') === fs.readFileSync(path.join(kit, '.claude/hooks/lib.mjs'), 'utf8'));
 }
+// 1b. (Third review, finding 1) The legacy edit survives a second upgrade too.
+{
+  const C = path.join(base, 'legacy');
+  const NEXT = path.join(base, 'next-kit'); fs.cpSync(kit, NEXT, { recursive: true });
+  for (const f of ['guard.mjs', 'lib.mjs']) fs.appendFileSync(path.join(NEXT, '.claude/hooks', f), '\n// next release\n');
+  const r2 = spawnSync('node', [path.join(NEXT, '.claude/install.mjs'), C, '--upgrade', '--apply', '--no-dream'], { encoding: 'utf8' });
+  check('1: a legacy client edit survives a second upgrade', /client edit/.test(fs.readFileSync(path.join(C, '.claude/hooks/guard.mjs'), 'utf8')), r2.stdout.slice(0, 400));
+  check('1: an untouched file still takes the second upgrade', /next release/.test(fs.readFileSync(path.join(C, '.claude/hooks/lib.mjs'), 'utf8')));
+  const man = JSON.parse(fs.readFileSync(path.join(C, '.claude/kit-manifest.json'), 'utf8'));
+  check('1: the release record (kit-known-hashes.json) is always updated', fs.readFileSync(path.join(C, '.claude/kit-known-hashes.json'), 'utf8') === fs.readFileSync(path.join(NEXT, '.claude/kit-known-hashes.json'), 'utf8'));
+  check('1: the manifest records the edited file as the client\'s', (man.client_owned || []).some((f) => f.endsWith('guard.mjs')), JSON.stringify(man.client_owned));
+}
 // 2. Dangling links and a redirected state folder: nothing written outside.
 {
   const OUT = path.join(base, 'outside'); fs.mkdirSync(OUT);
@@ -36,6 +48,12 @@ const outsideFiles = (d) => { const out = []; const w = (p) => { for (const e of
   const NEW = path.join(base, 'newkit'); fs.cpSync(kit, NEW, { recursive: true }); fs.appendFileSync(path.join(NEW, '.claude/hooks/guard.mjs'), '\n// new\n');
   spawnSync('node', [path.join(NEW, '.claude/install.mjs'), C, '--upgrade', '--apply', '--no-dream'], { encoding: 'utf8' });
   check('no writes outside through dangling links or a redirected state folder', outsideFiles(OUT).length === 0, outsideFiles(OUT).join(', '));
+  // Third review, finding 2: a refused path fails the run and dreaming is not scheduled (stand-in schedulers, so nothing real is touched).
+  const FB = path.join(base, 'fake-bin'); fs.mkdirSync(FB);
+  for (const b of ['launchctl', 'crontab', 'schtasks']) { fs.writeFileSync(path.join(FB, b), `#!/bin/sh\necho "$0 $*" >> "${path.join(FB, 'calls')}"\nexit 0\n`); fs.chmodSync(path.join(FB, b), 0o755); }
+  const r = spawnSync('node', [path.join(NEW, '.claude/install.mjs'), C, '--upgrade', '--apply'], { encoding: 'utf8', env: { ...process.env, PATH: `${FB}:${process.env.PATH}` } });
+  check('2: a run with refused paths exits with an error', r.status === 2 && /refused/.test(r.stderr), `status ${r.status}: ${r.stderr.slice(0, 300)}`);
+  check('2: dreaming is not scheduled when part of the path was refused', !fs.existsSync(path.join(FB, 'calls')) && /Dreaming not scheduled/.test(r.stderr), r.stderr.slice(0, 300));
 }
 // 3. Upgrade widens an old hook matcher.
 {
@@ -55,6 +73,11 @@ const outsideFiles = (d) => { const out = []; const w = (p) => { for (const e of
   install(kit, C);
   const ign = (f) => spawnSync('git', ['check-ignore', '-q', '--no-index', f], { cwd: C }).status === 0;
   check('privacy rules take effect after install despite "!" rules', ign('CLAUDE.local.md') && ign('.claude/state/x'));
+  check('4: dream proposals and per-run files are ignored too', ign('.claude/state/dreams/p.md') && ign('.claude/state/dream-input-r.md') && ign('.claude/state/dream-names-r.json'));
+  fs.mkdirSync(path.join(C, '.claude/state'), { recursive: true }); fs.writeFileSync(path.join(C, '.claude/state/working.md'), 'x');
+  spawnSync('git', ['add', '-f', '.claude/state/working.md'], { cwd: C });
+  const r = spawnSync('node', [path.join(kit, '.claude/install.mjs'), C, '--upgrade', '--apply', '--no-dream'], { encoding: 'utf8' });
+  check('4: a tracked state file is reported even when the ignore rules are fine', /already tracked by git: .claude\/state\/working\.md/.test(r.stderr), r.stderr.slice(0, 300));
 }
 fs.rmSync(base, { recursive: true, force: true });
 console.log(fail ? `\n${fail} FAILED` : '\nALL PASS');

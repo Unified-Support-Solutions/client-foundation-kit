@@ -32,15 +32,18 @@ const log = (what) => { try { fs.appendFileSync(path.join(root, '4-trust/change-
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const sq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
-// Settings from 4-trust/dreaming.md. A missing file means the kit defaults: on, not regulated, local.
+// Settings from 4-trust/dreaming.md. Fail closed: dreaming runs only with an explicit "Dreaming: on" and
+// either an explicit "Regulated data: no" or a named approval ("Regulated approved by: <name>").
 function settings() {
-  const s = { dreaming: 'on', regulated: 'no', proposals: 'local' };
+  const s = { dreaming: 'off', regulated: 'unknown', proposals: 'local', approved: '' };
   try {
     for (const line of fs.readFileSync(path.join(root, '4-trust/dreaming.md'), 'utf8').split(/\r?\n/)) {
       const m = line.match(/^\s*-\s*(Dreaming|Regulated data|Proposals)\s*:\s*`?([a-z]+)`?/i);
       if (m) s[{ dreaming: 'dreaming', 'regulated data': 'regulated', proposals: 'proposals' }[m[1].toLowerCase()]] = m[2].toLowerCase();
+      const a = line.match(/^\s*-\s*Regulated approved by\s*:\s*(.+?)\s*$/i); if (a && !/^\[?(none|-|)\]?$/i.test(a[1])) s.approved = a[1];
     }
-  } catch {}
+  } catch { s.dreaming = 'off'; }
+  s.allowed = s.dreaming === 'on' && (s.regulated === 'no' || (s.regulated === 'yes' && !!s.approved));
   return s;
 }
 
@@ -76,7 +79,7 @@ if (has('--status')) {
 if (has('--schedule') || has('--unschedule')) {
   fs.mkdirSync(STATE, { recursive: true });
   const st = settings();
-  if (has('--schedule') && st.dreaming !== 'on') { console.log(`Dreaming is off in 4-trust/dreaming.md${st.regulated === 'yes' ? ' (regulated data)' : ''}; not scheduled.`); process.exit(0); }
+  if (has('--schedule') && !st.allowed) { console.log(`Dreaming is off in 4-trust/dreaming.md${st.regulated === 'yes' ? ' (regulated data)' : ''}; not scheduled.`); process.exit(0); }
   if (has('--schedule') && has('--if-not-off') && (fs.existsSync(OFF) || scheduled())) { console.log(fs.existsSync(OFF) ? 'Dreaming was turned off for this folder; left off.' : 'Dreaming is already scheduled.'); process.exit(0); }
   let job; try { if (has('--schedule')) job = jobText(); } catch (e) { console.error(e.message); process.exit(1); }
   let ok = true, msg = '';
@@ -113,17 +116,30 @@ if (has('--schedule') || has('--unschedule')) {
 
 // Every run, scheduled or by hand, checks the settings and the off switch first.
 const st = settings();
-if (st.dreaming !== 'on' || fs.existsSync(OFF)) { console.log(`Dreaming is off for this folder (${fs.existsSync(OFF) ? 'turned off' : '4-trust/dreaming.md'}). Nothing to do.`); process.exit(0); }
+if (!st.allowed || fs.existsSync(OFF)) { console.log(`Dreaming is off for this folder (${fs.existsSync(OFF) ? 'turned off' : st.regulated === 'yes' && st.dreaming === 'on' ? 'regulated data without a named approval in 4-trust/dreaming.md' : st.regulated === 'unknown' && st.dreaming === 'on' ? '4-trust/dreaming.md does not say whether the data is regulated' : '4-trust/dreaming.md'}). Nothing to do.`); process.exit(0); }
 
-// One run at a time: an exclusive lock file, recovered if its process is gone.
+// Containment first: nothing is written until .claude/state is a real folder inside the project.
+const { statePath, writeState } = await import('./dream-data.mjs');
+try { statePath(root, 'x'); } catch (e) { console.error(e.message); process.exit(1); }
 fs.mkdirSync(STATE, { recursive: true });
-const LOCK = path.join(STATE, 'dream.lock');
-const takeLock = () => { try { const fd = fs.openSync(LOCK, 'wx'); fs.writeSync(fd, String(process.pid)); fs.closeSync(fd); return true; } catch { return false; } };
+// One run at a time. The lock is created exclusively with the process ID already in it (write to a
+// temporary file, then link it into place, which fails if a lock exists). A lock that is empty or under
+// a minute old counts as a run starting. A stale lock is reclaimed by renaming it away first, so only
+// one of several reclaimers can win.
+const LOCK = statePath(root, 'dream.lock');
+const takeLock = () => {
+  const tmp = statePath(root, `dream.lock.${process.pid}`);
+  try { fs.writeFileSync(tmp, String(process.pid), { flag: 'wx' }); fs.linkSync(tmp, LOCK); return true; } catch { return false; } finally { try { fs.unlinkSync(tmp); } catch {} }
+};
 if (!takeLock()) {
-  let pid = 0; try { pid = Number(fs.readFileSync(LOCK, 'utf8')); } catch {}
+  let pid = 0, age = 0; try { pid = Number(fs.readFileSync(LOCK, 'utf8')); age = Date.now() - fs.statSync(LOCK).mtimeMs; } catch {}
   let alive = false; try { if (pid) { process.kill(pid, 0); alive = true; } } catch {}
-  if (alive) { console.log(`Another dream is running (process ${pid}). Not starting a second one.`); process.exit(0); }
-  try { fs.unlinkSync(LOCK); } catch {}
+  if (alive || !pid || age < 60000) { console.log(`Another dream is running or starting. Not starting a second one.`); process.exit(0); }
+  const aside = statePath(root, `dream.lock.stale.${process.pid}`);
+  try { fs.renameSync(LOCK, aside); } catch { console.log('Another run is reclaiming the lock. Not starting a second one.'); process.exit(0); }
+  // If what was moved aside is not the stale lock that was checked, another run took the lock in between: put it back.
+  if (fs.readFileSync(aside, 'utf8') !== String(pid)) { try { fs.linkSync(aside, LOCK); } catch {} fs.unlinkSync(aside); console.log('Another dream started at the same moment. Not starting a second one.'); process.exit(0); }
+  fs.unlinkSync(aside);
   if (!takeLock()) { console.log('Another dream started at the same moment. Not starting a second one.'); process.exit(0); }
 }
 const perRun = (name) => path.join(STATE, `dream-${name}-${runId}`);
@@ -169,13 +185,19 @@ fs.mkdirSync(outDir, { recursive: true });
 const real = fs.realpathSync(outDir);
 if (!real.startsWith(root + path.sep)) { console.error(`${outDirRel} resolves outside the project; proposals not saved.`); process.exit(1); }
 const rel = `${outDirRel}/${today}-${runId.slice(8, 14)}-${runId.slice(-4)}.md`;
+// Local mode: the file must really be ignored by git (and nothing there already tracked) before saving.
+if (st.proposals !== 'repo' && spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: root, encoding: 'utf8' }).stdout.trim() === 'true') {
+  const ignored = spawnSync('git', ['check-ignore', '-q', '--no-index', rel], { cwd: root }).status === 0;
+  const tracked = spawnSync('git', ['ls-files', outDirRel], { cwd: root, encoding: 'utf8' }).stdout.trim();
+  if (!ignored || tracked) { console.error(`${outDirRel} is ${!ignored ? 'not ignored by git (check .gitignore for a "!" rule)' : 'partly tracked by git'}; proposals not saved, so they cannot reach the repo by accident.`); log('Dream: proposals not saved because their folder is not ignored by git'); process.exit(1); }
+}
 try { const fd = fs.openSync(path.join(root, rel), fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW || 0), 0o600); fs.writeSync(fd, clean + '\n'); fs.closeSync(fd); }
 catch (e) { console.error(`Could not create ${rel}: ${e.code || e.message}. Proposals not saved.`); process.exit(1); }
 const proposals = (clean.match(/^###\s+\d+\./gm) || []).length;
 // Mark only what this run actually read.
 let done = {}; try { done = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-read.json'), 'utf8')); } catch {}
 try { Object.assign(done, JSON.parse(fs.readFileSync(perRun('pending') + '.json', 'utf8'))); } catch {}
-fs.writeFileSync(path.join(STATE, 'dream-read.json'), JSON.stringify(done));
-fs.writeFileSync(path.join(STATE, 'dream-last.json'), JSON.stringify({ ran: Date.now(), output: rel, sessions: info.sessions.length, proposals, removed: sc.removed }));
+writeState(root, 'dream-read.json', JSON.stringify(done));
+writeState(root, 'dream-last.json', JSON.stringify({ ran: Date.now(), output: rel, sessions: info.sessions.length, proposals, removed: sc.removed }));
 log(`Dream: ${info.sessions.length} session(s) read, ${proposals} proposal(s) saved ${st.proposals === 'repo' ? 'to the repo' : 'locally'} (${rel}). Nothing changed; the weekly review decides`);
 console.log(`Dream done: ${proposals} proposal(s) in ${rel}${sc.removed ? ` (${sc.removed} personal detail(s) removed)` : ''}`);

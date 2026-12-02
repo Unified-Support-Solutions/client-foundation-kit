@@ -16,6 +16,32 @@ const MAX_SESSIONS = Number(process.env.DREAM_MAX_SESSIONS) || 20, MAX_PER_SESSI
 // Sessions the foundation runs by itself are not evidence of how people work: skip them.
 const SKIP_MARKERS = ['FOUNDATION-DREAM-RUN', 'This is a test: do not change any file', 'Without using tools, quote any lines in your context'];
 
+// Every state file goes through here: no link anywhere on the path below the project, and the real
+// path inside the project. Throws instead of writing somewhere else.
+export function statePath(r, name) {
+  const rel = path.join('.claude', 'state', name);
+  let p = r;
+  for (const part of rel.split(path.sep)) {
+    p = path.join(p, part);
+    let st; try { st = fs.lstatSync(p); } catch { break; }
+    if (st.isSymbolicLink()) throw new Error(`refused: ${path.join('.claude', 'state')} path contains a link (${path.relative(r, p)})`);
+  }
+  const rootReal = fs.realpathSync(r);
+  let q = path.join(r, rel); const tail = [];
+  while (!fs.existsSync(q)) { tail.unshift(path.basename(q)); q = path.dirname(q); }
+  const real = path.join(fs.realpathSync(q), ...tail);
+  if (!real.startsWith(rootReal + path.sep)) throw new Error('refused: .claude/state resolves outside the project');
+  return path.join(r, rel);
+}
+export function writeState(r, name, content, { exclusive = false } = {}) {
+  const p = statePath(r, name);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  statePath(r, name);
+  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | (exclusive ? fs.constants.O_EXCL : fs.constants.O_TRUNC) | (fs.constants.O_NOFOLLOW || 0);
+  const fd = fs.openSync(p, flags, 0o600); fs.writeSync(fd, content); fs.closeSync(fd);
+  return p;
+}
+
 export function transcriptsDir(r = root) {
   return process.env.DREAM_TRANSCRIPTS_DIR || path.join(os.homedir(), '.claude/projects', path.resolve(r).replace(/[^A-Za-z0-9]/g, '-'));
 }
@@ -106,12 +132,13 @@ export function buildInput({ since = 0, done = {}, transcripts = transcriptsDir(
     const turns = extractSession(f);
     if (!turns.length) { skipped.push({ file: name, why: 'empty' }); processed[name] = { size, consumed: 0, length: 0 }; continue; }
     if (SKIP_MARKERS.some((mk) => turns.some((t) => t.who === 'Person' && t.text.includes(mk)))) { skipped.push({ file: name, why: 'foundation run' }); processed[name] = { size, consumed: 0, length: 0 }; continue; }
-    const full = scrub(turns.map((t) => `${t.who}: ${t.text}`).join('\n'), names).text;
+    const full = turns.map((t) => `${t.who}: ${t.text}`).join('\n');   // original text: offsets stay stable
     const prev = done[name]; const start = prev && typeof prev === 'object' && prev.size <= size && prev.consumed < full.length ? prev.consumed : 0;
     const room = Math.min(MAX_PER_SESSION, MAX_TOTAL - total);
-    const body = full.slice(start, start + room);
-    const consumed = start + body.length;
-    total += body.length;
+    const raw = full.slice(start, start + room);
+    const consumed = start + raw.length;
+    const body = scrub(raw, names).text;   // only the selected part is scrubbed
+    total += raw.length;
     used.push({ file: name, date: new Date(m).toISOString().slice(0, 10), chars: body.length, part: consumed < full.length ? `${start}-${consumed} of ${full.length}` : (start ? `${start}-end` : 'whole') });
     processed[name] = { size, consumed, length: full.length };
     out += `\n\n## Session ${used.length} (${used.at(-1).date}${start || consumed < full.length ? `, part ${used.at(-1).part}` : ''})\n${body}`;
@@ -123,14 +150,18 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const run = process.env.DREAM_RUN_ID || 'manual';
   const i = process.argv.indexOf('--days');
-  let done = {}, hadCheckpoint = false;
-  try { done = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-read.json'), 'utf8')); hadCheckpoint = true; } catch {}
+  let done = {};
+  try { statePath(root, 'x'); } catch (e) { console.error(e.message); process.exit(1); }
+  try { done = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-read.json'), 'utf8')); } catch {}
+  // The history boundary is saved on the first run and kept: sessions older than it are never read,
+  // unless --all asks for a backfill.
+  let boundary = null; try { boundary = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-boundary.json'), 'utf8')).since; } catch {}
   // First run: an older install continues from its last dream; a new one looks back 14 days, not all history.
-  let since;
-  if (i > 0) since = Date.now() - (Number(process.argv[i + 1]) || 7) * 864e5;
-  else if (hadCheckpoint) since = 0;
-  else { try { since = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-last.json'), 'utf8')).ran; } catch { since = Date.now() - 14 * 864e5; } }
-  if (process.argv.includes('--all')) { done = {}; since = 0; }
+  if (boundary === null) { try { boundary = JSON.parse(fs.readFileSync(path.join(STATE, 'dream-last.json'), 'utf8')).ran; } catch { boundary = Date.now() - 14 * 864e5; } }
+  let since = boundary;
+  if (i > 0) since = Math.max(boundary, Date.now() - (Number(process.argv[i + 1]) || 7) * 864e5);
+  if (process.argv.includes('--all')) { done = {}; since = 0; boundary = 0; }
+  if (!process.argv.includes('--dry-run-only')) writeState(root, 'dream-boundary.json', JSON.stringify({ since: boundary }));
   // Names to keep out come from the transcripts and from the foundation's own files (minus the team).
   let team = [];
   try { team = fs.readdirSync(path.join(root, '3-intelligence/people')).map((f) => f.replace(/\.md$/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')); } catch {}
@@ -140,10 +171,11 @@ if (isMain) {
   try { for (const f of fs.readdirSync(transcriptsDir()).filter((x) => x.endsWith('.jsonl'))) corpus += '\n' + extractSession(path.join(transcriptsDir(), f)).map((t) => t.text).join('\n'); } catch {}
   const names = personNames(corpus, team);
   const r = buildInput({ since, done, names });
-  fs.mkdirSync(STATE, { recursive: true });
   const header = `# Dream input\nSessions: ${r.used.length}. Only what people typed and Claude replied; tool output removed; personal details scrubbed (best effort).\n`;
-  if (r.used.length) fs.writeFileSync(path.join(STATE, `dream-input-${run}.md`), header + r.text + '\n');
-  fs.writeFileSync(path.join(STATE, `dream-pending-${run}.json`), JSON.stringify(r.processed));
-  fs.writeFileSync(path.join(STATE, `dream-names-${run}.json`), JSON.stringify(names));
+  try {
+    if (r.used.length) writeState(root, `dream-input-${run}.md`, header + r.text + '\n');
+    writeState(root, `dream-pending-${run}.json`, JSON.stringify(r.processed));
+    writeState(root, `dream-names-${run}.json`, JSON.stringify(names));
+  } catch (e) { console.error(e.message); process.exit(1); }
   process.stdout.write(JSON.stringify({ transcripts: transcriptsDir(), sessions: r.used, skipped: r.skipped, characters: r.total, input: r.used.length ? `.claude/state/dream-input-${run}.md` : null }, null, 2) + '\n');
 }

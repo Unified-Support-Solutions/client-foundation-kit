@@ -2,6 +2,23 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.6.0 (2026-12-02)
+Resolves the third Codex review (`docs/plans/2026-12-03-third-review-remediation.md`): 13 findings, each with a test that fails on 0.5.0 and passes now, except where noted. No design changes. Reviews pause after one Codex pass over this code until a real client uses the kit.
+- **Upgrades keep client edits for good:** edited files are recorded as the client's in the manifest, so a second upgrade keeps them too.
+- **Refused paths stop the run:** the installer lists refused paths, does not schedule dreaming through them, and exits with code 2. It also reports files in `.claude/state` that git already tracks.
+- **Dreaming fails closed:** it runs only with `Dreaming: on` and either `Regulated data: no` or `yes` with a named person under `Regulated approved by`. A missing file or answer means off.
+- **Local proposals stay out of git:** before saving, the dream checks that git really ignores the file; the installer and the check probe the real destinations.
+- **State writes:** every dream state file is written through one check (no link on the path, inside the folder).
+- **Lock:** an empty or new lock counts as a run starting; a stale lock is reclaimed by rename and verified, so only one run wins.
+- **History boundary:** saved on the first run and kept; older unseen sessions are read only with `--all`.
+- **Checkpoint:** offsets index the original session text; only the part read is scrubbed, so names learned later no longer make a run skip text.
+- **Known reads per connector:** `4-trust/read-operations.md` uses `connector: operation`; a read listed for one connector does not pass on another; nested `operation`/`action` parameters are checked. `Read: no` denies anything named like a read.
+- **Action log results:** reads MCP result envelopes (including JSON inside text); `done` only with positive evidence, otherwise `unknown`; "Failed: …" and nested `success:false` are errors.
+- **The check:** reads the effective sandbox (project and local), fails if local settings turn it off or a trust file is not protected, and tests connector coverage over several MCP name shapes.
+- **Tests:** 166 hook checks; installer tests for two upgrades, refused paths and tracked state. The paid tests now require every model run to succeed and every run to report the hidden instruction (injection), count writes after each session (resume), and find every proposals file on disk (dream). Three new hook checks (linked state, concurrent start, the dream test's file search) do not fail on 0.5.0, because 0.5.0 already behaved correctly there; they stay as guards.
+- **Docs:** the dream skill describes where proposals really go; the eval write-up reports counts without claiming a cause.
+- **Found while upgrading the Northwind test client:** the release record (`kit-known-hashes.json`) is now always replaced on upgrade (it was kept as the client's, so new release hashes never arrived); the upgrade reports old-format entries in `4-trust/read-operations.md`; connector names in that file are normalised like the hook's (`claude_ai_` and `plugin_` prefixes); the hook tests run on known trust files instead of the client's own rows.
+
 ## 0.5.0 (2026-12-02)
 Resolves the 2026-12-02 Codex re-review (`docs/plans/2026-12-02-rereview-remediation.md`). Three areas changed design instead of adding patterns.
 - **Trust files at the filesystem:** the sandbox's `denyWrite` blocks every shell write to the trust files, settings, hooks and installer (live: Python and `printf >` writes failed). Guard handles PowerShell and quoted targets; delete patterns are not extended further.

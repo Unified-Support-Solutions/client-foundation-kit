@@ -1,5 +1,7 @@
 # Plan: resolve the third Codex review (kit v0.6.0)
 
+**Status (2026-12-02): done in v0.6.0.** Every row has a test; 19 new hook checks fail on v0.5.0 and pass on v0.6.0. Three do not fail on v0.5.0 (linked state, concurrent start, the dream test's file search) because v0.5.0 already behaved correctly there; they stay as guards. Paid tests: dream, resume and injection (3 of 3 runs) all pass.
+
 **Bottom line:** 13 findings against v0.5.0, all confirmed (6 by probe, 7 by tracing). None needs a new design decision. Fix all 13 with a test each, release, run one Codex review of the new code only, then pause reviews until a real client runs the kit (Ryan, 2026-12-03).
 
 | # | Fix | Test |

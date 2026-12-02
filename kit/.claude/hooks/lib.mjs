@@ -203,23 +203,30 @@ export function scoreEval(output, expected) {
   return { results, passed: results.every((r) => r.pass), human: expected.human };
 }
 
-// "Does this connected-app action change something?" Only operations on a known read list are reads:
-// the kit's verified list plus the company's own (4-trust/read-operations.md). Everything else counts as a
-// change and asks. A multipurpose tool with an operation/action/mode parameter is a read only if it is on
-// the list and that parameter is a read verb.
+// "Does this connected-app action change something?" Only operations on a known read list for THAT
+// connector are reads: the kit's verified list plus the company's own (4-trust/read-operations.md, as
+// "connector: operation"). Everything else counts as a change and asks. Any operation/action/mode
+// parameter, at any depth of the input, must also be a read verb.
 const READ_VERBS = /^(get|list|search|read|query|fetch|find|describe|view|show|lookup|count)$/i;
+export const connectorOf = (server) => String(server).toLowerCase().replace(/^claude_ai_/, '').replace(/^plugin_[a-z0-9-]+_/, '');
 export function knownReads() {
-  const set = new Set();
-  try { for (const r of JSON.parse(fs.readFileSync(new URL('./read-operations.json', import.meta.url), 'utf8')).reads) set.add(String(r).toLowerCase()); } catch {}
-  for (const line of rd('4-trust/read-operations.md').split(/\r?\n/)) { const m = line.match(/^\s*-?\s*`?([a-z0-9_]+)`?\s*$/i); if (m) set.add(m[1].toLowerCase()); }
-  return set;
+  const map = new Map();
+  const add = (c, op) => { c = connectorOf(String(c).trim()); op = String(op).toLowerCase().trim(); if (!c || !op) return; if (!map.has(c)) map.set(c, new Set()); map.get(c).add(op); };
+  try { for (const [c, ops] of Object.entries(JSON.parse(fs.readFileSync(new URL('./read-operations.json', import.meta.url), 'utf8')).reads || {})) for (const op of ops) add(c, op); } catch {}
+  for (const line of rd('4-trust/read-operations.md').split(/\r?\n/)) { const m = line.match(/^\s*-?\s*`?([a-z0-9_.-]+)\s*:\s*([a-z0-9_]+)`?\s*$/i); if (m) add(m[1], m[2]); }
+  return map;
 }
-export function isConnectorWrite(tool, input = {}) {
-  const t = String(tool).toLowerCase();
-  if (!knownReads().has(t)) return true;
-  for (const k of ['operation', 'action', 'mode', 'op', 'method']) {
-    const v = input?.[k];
-    if (typeof v === 'string' && v.trim() && !READ_VERBS.test(v.trim())) return true;
+function nestedOps(v, depth = 0, out = []) {
+  if (!v || typeof v !== 'object' || depth > 4) return out;
+  for (const [k, x] of Object.entries(v)) {
+    if (['operation', 'action', 'mode', 'op', 'method', 'verb'].includes(k) && typeof x === 'string') out.push(x.trim());
+    else if (x && typeof x === 'object') nestedOps(x, depth + 1, out);
   }
-  return false;
+  return out;
+}
+export function isConnectorWrite(tool, input = {}, server = '') {
+  const t = String(tool).toLowerCase();
+  const ops = knownReads().get(connectorOf(server));
+  if (!ops || !ops.has(t)) return true;
+  return nestedOps(input).some((v) => v && !READ_VERBS.test(v));
 }

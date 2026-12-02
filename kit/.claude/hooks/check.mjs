@@ -40,10 +40,15 @@ else (local.match(/\{\{[A-Z_]+\}\}/g) || []).length ? say('WARN', 'CLAUDE.local.
 {
   const inGit = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: root, encoding: 'utf8' }).stdout.trim() === 'true';
   if (!inGit) /(^|\n)CLAUDE\.local\.md/.test(rd('.gitignore') || '') ? say('WARN', 'not a git repo yet: .gitignore names CLAUDE.local.md, but git cannot confirm it') : say('FAIL', '.gitignore does not keep CLAUDE.local.md private');
-  else for (const f of ['CLAUDE.local.md', '.claude/state/dream-input.md']) {
-    const ignored = spawnSync('git', ['check-ignore', '-q', '--no-index', f], { cwd: root }).status === 0;
-    const tracked = spawnSync('git', ['ls-files', '--error-unmatch', f], { cwd: root }).status === 0;
-    tracked ? say('FAIL', `${f} is tracked by git: remove it from the index (git rm --cached ${f}); the ignore rule does not untrack it`) : ignored ? say('PASS', `git keeps ${f} private`) : say('FAIL', `git does not ignore ${f}: check .gitignore for a "!" rule`);
+  else {
+    // The real destinations: the private profile, dream proposals, and the per-run dream input and names.
+    for (const f of ['CLAUDE.local.md', '.claude/state/dreams/check-probe.md', '.claude/state/dream-input-check-probe.md', '.claude/state/dream-names-check-probe.json']) {
+      const ignored = spawnSync('git', ['check-ignore', '-q', '--no-index', f], { cwd: root }).status === 0;
+      const tracked = spawnSync('git', ['ls-files', '--error-unmatch', f], { cwd: root }).status === 0;
+      tracked ? say('FAIL', `${f} is tracked by git: remove it from the index (git rm --cached ${f}); the ignore rule does not untrack it`) : ignored ? say('PASS', `git keeps ${f.replace('check-probe', '*')} private`) : say('FAIL', `git does not ignore ${f.replace('check-probe', '*')}: check .gitignore for a "!" rule`);
+    }
+    const trackedState = spawnSync('git', ['ls-files', '.claude/state'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+    trackedState ? say('FAIL', `files in .claude/state are tracked by git: ${trackedState.split(/\r?\n/).slice(0, 5).join(', ')} (git rm --cached them)`) : say('PASS', 'nothing in .claude/state is tracked by git');
   }
 }
 const logRows = (rd('4-trust/change-log.md') || '').split(/\r?\n/).filter((l) => /^\|\s*\d{4}-\d{2}-\d{2}/.test(l));
@@ -177,10 +182,11 @@ try { settings = JSON.parse(rd('.claude/settings.json')); say('PASS', '.claude/s
 // Each hook must be registered as a real command for the right event, with a matcher that Claude Code
 // (which reads it as a regular expression over tool names) would actually match for every tool it must cover.
 const MCP = 'mcp__crm__update_record';
+const MCP_NAMES = [MCP, 'mcp__claude_ai_HubSpot__manage_crm_objects', 'mcp__plugin_sales_slack__send_message'];
 const EXPECT = [
   ['SessionStart', 'session-start.mjs', null], ['UserPromptSubmit', 'prompt-meaning.mjs', null], ['SubagentStart', 'subagent-start.mjs', null],
-  ['PreToolUse', 'guard.mjs', ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash']], ['PreToolUse', 'system-guard.mjs', [MCP]],
-  ['PostToolUse', 'injection-watch.mjs', ['Read', 'WebFetch', MCP]], ['PostToolUse', 'action-log.mjs', [MCP]], ['PostToolUseFailure', 'action-log.mjs', [MCP]],
+  ['PreToolUse', 'guard.mjs', ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash']], ['PreToolUse', 'system-guard.mjs', MCP_NAMES],
+  ['PostToolUse', 'injection-watch.mjs', ['Read', 'WebFetch', ...MCP_NAMES]], ['PostToolUse', 'action-log.mjs', MCP_NAMES], ['PostToolUseFailure', 'action-log.mjs', MCP_NAMES],
   ['PostToolUse', 'session-track.mjs', ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']], ['SessionEnd', 'session-end.mjs', null],
 ];
 const matches = (matcher, tool) => { if (!matcher || matcher === '*') return true; try { return new RegExp(`^(?:${matcher})$`).test(tool); } catch { return false; } };
@@ -200,7 +206,19 @@ for (const [ev, file, needs] of EXPECT) {
 const perms = settings.permissions || {};
 const denies = (perms.deny || []).join(' ');
 ['Read(./.env)', 'Bash(rm *)'].every((r) => denies.includes(r)) ? say('PASS', 'Claude Code deny rules for secrets and deletes are present') : say('WARN', 'Claude Code deny rules for secrets and deletes are missing from settings.json (the second layer)');
-settings.sandbox?.enabled ? say('PASS', 'Bash sandbox is on') : say('WARN', 'the Bash sandbox is off in settings.json (macOS, Linux, WSL2)');
+{
+  // The effective sandbox: local settings override the project's.
+  let localSt = {}; try { localSt = JSON.parse(rd('.claude/settings.local.json') || '{}'); } catch {}
+  const enabled = localSt.sandbox?.enabled ?? settings.sandbox?.enabled;
+  const denyWrite = [...(settings.sandbox?.filesystem?.denyWrite || []), ...(localSt.sandbox?.filesystem?.denyWrite || [])].join(' ');
+  if (localSt.sandbox?.enabled === false) say('FAIL', 'the Bash sandbox is turned off in .claude/settings.local.json, so shell writes to the trust files are not blocked on this computer');
+  else if (!enabled) say('WARN', 'the Bash sandbox is off in settings.json (macOS, Linux, WSL2)');
+  else {
+    const need = ['4-trust/system-access.md', '4-trust/decisions.md', '4-trust/actions.md', '.claude/settings.json', '.claude/hooks'];
+    const miss = need.filter((n) => !denyWrite.includes(n));
+    miss.length ? say('FAIL', `Bash sandbox is on, but it does not block shell writes to: ${miss.join(', ')}`) : say('PASS', 'Bash sandbox is on and blocks shell writes to the trust files, settings and hooks');
+  }
+}
 const QUICK = process.argv.includes('--quick');
 const t = QUICK ? { status: 0 } : spawnSync('node', [path.join(dir, 'test.mjs')], { encoding: 'utf8' });
 if (QUICK) console.log('NOTE  --quick: hook tests and plugin checks skipped');

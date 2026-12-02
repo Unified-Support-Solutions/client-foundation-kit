@@ -10,7 +10,7 @@ if (!m) process.exit(0);
 const server = m[1].toLowerCase();
 const tool = m[2].toLowerCase();
 
-const isWrite = isConnectorWrite(tool, tool_input);
+const isWrite = isConnectorWrite(tool, tool_input, m[1]);
 
 let rows = [];
 try {
@@ -30,10 +30,10 @@ const out = (decision, reason) => {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: decision, permissionDecisionReason: reason } }));
   process.exit(0);
 };
-if (!isWrite) {
-  if (readRule.startsWith('no')) out('deny', `4-trust/system-access.md says Claude may not read ${who}.`);
-  process.exit(0);
-}
+// "Read: no" denies any read, and any operation whose name reads like one even if it is not on a known list.
+if (readRule.startsWith('no') && (!isWrite || /^(get|search|list|read|fetch|query|find|lookup|describe|view|show|retrieve|export|download)(_|$)/.test(tool)))
+  out('deny', `4-trust/system-access.md says Claude may not read ${who}.`);
+if (!isWrite) process.exit(0);
 if (rule.startsWith('yes')) process.exit(0);
 if (rule.startsWith('no')) out('deny', `4-trust/system-access.md says Claude may not change ${who}. Ask the approver to make the change, or to change the rule and record it in 4-trust/decisions.md.`);
 out('ask', `This changes ${who}. Confirm only if the approver agreed.`);
