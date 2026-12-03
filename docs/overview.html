@@ -2,11 +2,12 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: one reading column; the five layers drawn as a bottom-up stack; one session timeline. */
+/* Layout: one reading column; the five layers drawn as a bottom-up stack; one session timeline.
+   Brand: Ryan's client look (warm ground, Poppins and Inter, a blue kicker after an orange dash). */
 :root {
-  --bg: #ffffff;
-  --surface: #f5f7fb;
-  --line: #e2e7f0;
+  --bg: #fbf9f5;
+  --surface: #f4f1eb;
+  --line: #e6e0d6;
   --fg: #18202e;
   --muted: #586378;
   --accent: #1b4db0;
@@ -46,7 +47,8 @@ h2 { font-size: 1.5rem; font-weight: 600; }
 h3 { font-size: 1.05rem; font-weight: 600; }
 p { margin: 0; }
 section { display: grid; gap: 20px; }
-.eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); display: flex; align-items: center; gap: 10px; }
+.eyebrow::before { content: ""; width: 18px; height: 2px; background: var(--warm); flex: none; }
 .lede { font-size: 1.15rem; color: var(--muted); max-width: 62ch; }
 .muted { color: var(--muted); }
 code, .mono { font-family: var(--mono); font-size: 0.86em; }
@@ -181,9 +183,10 @@ a { color: var(--accent); }
 <div class="wrap">
 
   <header class="hero">
-    <div class="eyebrow">Five-Layer Foundation · Setup guide</div>
-    <h1>Start with one task. Make it measurably better. Build from there.</h1>
-    <p class="lede">You can ask Claude a question today and get a useful answer. Work you do again and again needs more: the context of your business, clear checks, and a way to see if the result improved. One setup prompt builds that, starting from one real task.</p>
+    <div class="eyebrow">Five-Layer Foundation</div>
+    <h1>Your company's memory, put to work.</h1>
+    <p class="lede">Every new chat with Claude starts from zero. It does not know what "active customer" means at your company. It does not know who approves a change in your CRM, or what you corrected last week. So you explain it again, and you fix the same mistakes again.</p>
+    <p class="lede">This folder keeps what your business knows, and Claude reads it at the start of every session. We start with one task you do every week. Then we measure whether it gets better.</p>
     <div class="contrast">
       <div>
         <span class="tag">A new chat</span>
@@ -253,7 +256,7 @@ a { color: var(--accent); }
         <div><h3>Run</h3><p class="muted">The task runs through its skill, with your definitions and rules.</p></div>
         <div><h3>Measure</h3><p class="muted">Time, corrections and what was missing go into the results file, next to the "before".</p></div>
         <div><h3>Correct</h3><p class="muted">A correction becomes a step in the skill, a confirmed definition or a recorded decision, not a note in someone's head.</p></div>
-        <div><h3>Test</h3><p class="muted">Saved examples, with a checklist written by the task's owner, run again after any change, so a fix in one place cannot quietly break another.</p></div>
+        <div><h3>Test</h3><p class="muted">Saved examples run again after any change, checked against a list the task's owner wrote. A fix in one place cannot quietly break another.</p></div>
       </div>
     </div>
 
@@ -291,7 +294,7 @@ a { color: var(--accent); }
     </ol>
     <div class="results">
       <div><span class="lab">For you and your team</span><p>Terms to confirm with their owner, files to recheck, the next task when this one has settled.</p></div>
-      <div><span class="lab">For your foundation</span><p>A step to add to a skill, a definition to tighten, a new test from this week's mistake, a rule that would have prevented a problem, or something to remove.</p></div>
+      <div><span class="lab">For your foundation</span><p>A step to add to a skill, or a definition to tighten. A new test from this week's mistake, or a rule to stop it from happening again. Something to remove.</p></div>
       <div><span class="lab">For the kit</span><p>Anything in the foundation itself that got in the way. Your consultant collects it, so the kit improves for every client.</p></div>
     </div>
 
@@ -303,7 +306,7 @@ a { color: var(--accent); }
           <tr><td>What happened</td><td>Weekly client update: 75 minutes estimated before, 45 minutes this week, still 2 corrections. "Too early to call a trend." The same gap appeared twice: an open escalation was missing.</td></tr>
           <tr><td>Proposals</td><td><strong>You:</strong> confirm three terms with Sam. <strong>Foundation:</strong> add an escalation check to the skill; fix the date format. <strong>Kit:</strong> the evidence step was too slow, and two counts did not match.</td></tr>
           <tr><td>You decide</td><td>Dana approved the two foundation changes and left the rest for herself.</td></tr>
-          <tr><td>Tests</td><td class="p">The saved test caught a side effect: after the change, the update stopped flagging accounts that might be at risk. The review stopped and offered three options. A third step fixed it, and the test passed all 8 checks.</td></tr>
+          <tr><td>Tests</td><td class="p">The saved test caught a side effect: after the change, the update stopped flagging accounts at risk. The review stopped and offered three options. A third step fixed it, and the test passed all 8 checks.</td></tr>
           <tr><td>Saved</td><td>The review, three decisions, a change-log line, and kit feedback. All three kit problems were fixed before the kit's next release.</td></tr>
         </tbody>
       </table>
@@ -314,16 +317,16 @@ a { color: var(--accent); }
   <section>
     <div class="eyebrow">What the prompt does</div>
     <h2>The setup, in the order it runs</h2>
-    <p class="muted">You unzip the folder, open Claude Code inside it and paste the prompt. Claude stops after each step and shows you what it did. It deletes nothing.</p>
-    <p class="muted">Already have a project? An installer adds the foundation to it without replacing anything: your rules, settings and files stay, and the foundation's are added beside them. Your own Claude settings on your computer are never changed. Always open Claude Code inside the foundation folder. From a folder above it, the automatic checks do not run, and Claude tells you so.</p>
+    <p class="muted">We install the foundation on your computer together. Then you open Claude Code inside the folder, say yes when it asks whether to trust the folder, and paste the setup prompt. Claude stops after each step and shows you what it did. It deletes nothing.</p>
+    <p class="muted">Already have a project? The installer adds the foundation beside your own rules, settings and files, and replaces nothing. Your own Claude settings stay as they are. Always open Claude Code inside the foundation folder. From a folder above it, the automatic checks do not run, and Claude tells you so.</p>
     <ol class="steps">
       <li><div><h3>Interview you</h3><p>Your role, your priorities for the next 90 days, and any files you want to bring in.</p></div></li>
       <li><div class="key"><h3>Find your first task</h3><p>Claude walks through your last two weeks with you, lists the tasks you name, scores each one, and recommends where to start. You choose.</p></div></li>
       <li><div class="key"><h3>Record how the task is done today</h3><p>How often, how long, how many corrections, and what is usually missing. This is the baseline. Estimates are fine and are marked as estimates.</p></div></li>
-      <li><div><h3>Build only what that task needs</h3><p>The systems and people it depends on, the three to five words someone new could get wrong, and the task itself as a reusable skill. The other layers wait.</p></div></li>
+      <li><div><h3>Build only what that task needs</h3><p>The systems and people it depends on, the three to five words that a new person gets wrong, and the task itself as a reusable skill. The other layers wait.</p></div></li>
       <li><div class="key"><h3>Run the task once, for real</h3><p>On this week's real instance. You check the result. Claude records the time, the corrections and what was missing, then asks: keep, change or drop?</p></div></li>
       <li><div><h3>Sort your existing files and check for secrets</h3><p>A proposed home for each file, moved only with your approval. A search for passwords, keys and personal data that must not be in the folder.</p></div></li>
-      <li><div><h3>Connect your other Claude apps</h3><p>The folder becomes a private plugin on your Claude account, so its skills work in Chat and Cowork too.</p></div></li>
+      <li><div><h3>Connect Cowork, if you use it</h3><p>The shared skills go into the Claude desktop app too, so the rules for working here come with you. The automatic checks run in Claude Code only.</p></div></li>
       <li><div><h3>Run a health check</h3><p>A one-page report: before and after, what is built, what still needs your confirmation, and the next task to take on.</p></div></li>
     </ol>
   </section>
@@ -359,7 +362,7 @@ a { color: var(--accent); }
     <p class="muted">Every business has these five layers. Usually they live in inboxes, spreadsheets and people's heads. The foundation gives each one a home Claude can read. Read the stack from the bottom up.</p>
     <div class="stack" role="list">
       <div class="layer" role="listitem"><div class="n">5</div><div class="c"><h3>Interface</h3><p>Every place people meet the work: dashboards, reports, Slack, the website, email.</p><span class="f">5-interface/</span></div></div>
-      <div class="layer trust" role="listitem"><div class="n">4</div><div class="c"><h3>Trust</h3><p>Why the work can be trusted: what Claude may change in each outside system and who approves, what was decided and why, a record of what changed, and whether each task got better.</p><span class="f">4-trust/ · system-access.md · decisions.md · change-log.md · results.md</span></div></div>
+      <div class="layer trust" role="listitem"><div class="n">4</div><div class="c"><h3>Trust</h3><p>Why the work can be trusted. It says what Claude is allowed to change in each outside system, and who approves. It records what was decided and why, what changed, and whether each task got better.</p><span class="f">4-trust/ · system-access.md · decisions.md · change-log.md · results.md</span></div></div>
       <div class="layer" role="listitem"><div class="n">3</div><div class="c"><h3>Intelligence</h3><p>Who has the knowledge: the people your work depends on, and the skills Claude uses for repeated tasks.</p><span class="f">3-intelligence/ · people/ · skills/</span></div></div>
       <div class="layer" role="listitem"><div class="n">2</div><div class="c"><h3>Customer Value Model</h3><p>What your data means: customer types, account structure, and the definitions every team shares.</p><span class="f">2-customer-value-model/ · ontology.md</span></div></div>
       <div class="layer" role="listitem"><div class="n">1</div><div class="c"><h3>Data, Identity, Context</h3><p>The foundation: your systems, who is who, your brand and voice, and the background a new person needs.</p><span class="f">1-data-identity-context/ · systems.md</span></div></div>
@@ -391,7 +394,9 @@ a { color: var(--accent); }
       <div class="ev"><div class="when">You type a request</div><div class="what"><h3>Your words get their meaning</h3><p>Claude receives the definitions of the terms in your request, and only those.</p>
         <div class="example"><span class="you">You: "How many live customers churned last quarter?"</span><span>Claude receives the definitions of Active customer and Churned customer. Both are still to confirm, so Claude asks their owner before it counts.</span></div></div></div>
       <div class="ev"><div class="when">Before an action</div><div class="what"><h3>A safety check</h3><p>Checks catch the common ways of saving passwords or keys into the folder and of deleting files. Before it changes anything in a connected app, such as your CRM or email, it checks your access rules. Reading is allowed. A change is blocked, or waits for the approver, until you decide the work is reliable enough to allow it.</p></div></div>
+      <div class="ev"><div class="when">Claude reads an email or a record</div><div class="what"><h3>A watch for hidden instructions</h3><p>Text inside an email, a CRM note or a web page is data, not an instruction. If that text tells Claude to do something, Claude shows it to you and does not act on it.</p></div></div>
       <div class="ev"><div class="when">Session ends</div><div class="what"><h3>A record of what changed</h3><p>The files the session changed are added to the change log, so anyone can see what was done and when.</p></div></div>
+      <div class="ev"><div class="when">Overnight</div><div class="what"><h3>A look back at the day</h3><p>Claude reads the day's conversations in this folder on your computer and writes suggestions for the weekly review. Examples: a correction that keeps coming back, or a definition that the conversations contradict. It changes nothing. It removes common personal details first, but it does not catch all of them, so the suggestions stay on your computer. You can turn it off.</p></div></div>
     </div>
   </section>
 
@@ -436,7 +441,7 @@ a { color: var(--accent); }
       </div>
       <div class="b">
         <span class="tag">Write it down</span>
-        <p>What lives in people's heads: why you win and lose, who your ideal customer is, how you sound, what you may claim. This is the part no connected app can give Claude.</p>
+        <p>What lives in people's heads: why you win and lose, who your ideal customer is, how you sound, and the claims you are allowed to make. This is the part no connected app can give Claude.</p>
       </div>
     </div>
   </section>
@@ -470,10 +475,22 @@ a { color: var(--accent); }
   </section>
 
   <section>
+    <div class="eyebrow">Said plainly</div>
+    <h2>What it does not do</h2>
+    <ul class="plain">
+      <li>The checks stop common mistakes. They are guardrails, not a lock. Git history keeps every earlier version of every file.</li>
+      <li>A person approves anything that leaves the company, such as an email to a customer.</li>
+      <li>Claude can write something that looks right and is not. The task's checks and your review are part of the work.</li>
+      <li>It does not promise a result. The results file shows, run by run, whether the task got better. If it did not, we simplify the task or drop it.</li>
+    </ul>
+  </section>
+
+  <section>
     <div class="eyebrow">After setup</div>
     <h2>What you do next</h2>
     <ul class="plain">
       <li>Run the same task through its skill the next two or three times it comes up, and record each result.</li>
+      <li>Do one task per session. When it is done, type <code>/clear</code> before the next one. A long session collects old detail and follows the rules less well. The files keep everything that matters.</li>
       <li>Confirm each term with its owner. A confirmed term is checked again every 90 days.</li>
       <li>At the end of each week, ask Claude for the weekly review, and decide which of its proposals to apply.</li>
       <li>Pick the next task from your saved list, or ask Claude to find one. Each task fills more of the layers.</li>
@@ -507,6 +524,6 @@ a { color: var(--accent); }
   })();
   </script>
 
-  <p class="foot">The folder is yours: plain files in your own private repository, with no software to buy. Everything Claude builds is written in plain English so your team can read and change it.</p>
+  <p class="foot">The folder is yours. It is plain files in your own private repository, with no software or licenses to buy. Everything in it is written in plain English, so your team can read it, change it and run it yourselves.</p>
 
 </div>

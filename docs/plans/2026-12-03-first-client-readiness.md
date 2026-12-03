@@ -56,7 +56,7 @@ The questions as they were put:
 | 1.1 Release zip (**done**: `scripts/build-release-zip.sh`; tested from the zip on 2026-12-03, plugin path landed only in the gitignored `settings.local.json`) | A script that builds `client-foundation-kit-<version>.zip` from the tag. It holds `kit/`, `plugin/`, `.claude-plugin/marketplace.json`, `SETUP-PROMPT.md` and the overview. | The zip installs on a clean folder, and the plugin installs from it with `--scope local` |
 | 1.2 Setup prompt (**done**) | Add a step 0: open Claude Code inside the folder and accept "trust this folder". Rewrite Step 10 for the zip route, using `--scope local`. Keep the GitHub route as "later". | A read-through against the rehearsal finds no step that fails |
 | 1.3 Facilitator guide (**done**) | Match the checklist to the zip route, and add the plugin-scope note. | Same read-through |
-| 1.4 The explanation | Update the overview page (evals, hidden instructions, `/clear`, dreaming, the weekly review). Run a Ryan-voice pass on it and on the talk track below. Republish to the same URL. | Ryan approves the text |
+| 1.4 The explanation (**drafted** 2026-12-03, republished to the same URL; waiting for Ryan's approval before the next release zip carries it) | Update the overview page (evals, hidden instructions, `/clear`, dreaming, the weekly review). Run a Ryan-voice pass on it and on the talk track below. Republish to the same URL. | Ryan approves the text |
 | 1.5 Video (optional) | Decide the three open questions, or leave the video out of the first session. | Ryan's call recorded |
 
 ## Phase 2. Dress rehearsal (Ryan plays the client)
