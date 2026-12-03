@@ -1,9 +1,13 @@
 # Setup prompt
 
-Give the client this prompt with the `kit/` folder.
+Give the client the release zip (`sh scripts/build-release-zip.sh` makes `dist/client-foundation-kit-<version>.zip`) and this prompt.
 
-- **New folder:** they unzip the kit, open Claude Code inside the unzipped folder, and paste everything below the line.
-- **Existing project:** they run `node <kit>/.claude/install.mjs <project-folder>` to preview, then add `--apply`. The installer never overwrites a file: it adds the foundation's hooks to their settings, adds its lines to `.gitignore`, and saves the foundation's `CLAUDE.md` as `FOUNDATION.md`, linked from their own `CLAUDE.md`. Then they open Claude Code inside the project and paste the prompt.
+**Before the prompt (in Terminal, on the client's computer):**
+1. Unzip the release somewhere it can stay, for example `~/client-foundation-kit-<version>`. The shared skills are read from this folder, so do not delete or move it.
+2. Make the foundation folder: `node ~/client-foundation-kit-<version>/kit/.claude/install.mjs ~/<Company>-foundation` to preview, then the same command with `--apply`. In an existing project, give the project folder instead: the installer never overwrites a file. It adds the foundation's hooks to the project's settings, adds its lines to `.gitignore`, and saves the foundation's `CLAUDE.md` as `FOUNDATION.md`, linked from the project's own `CLAUDE.md`.
+3. Go into the folder and make it a git repo: `cd ~/<Company>-foundation && git init`.
+4. Add the shared skills for this person only: `claude plugin marketplace add ~/client-foundation-kit-<version> --scope local`, then `claude plugin install foundation@client-foundation-kit --scope local`. With `--scope local`, the path to the release folder is kept in this person's own settings (`.claude/settings.local.json`, not shared through git).
+5. Start Claude Code in that folder (`claude`). When it asks whether to trust the folder, say yes: until then, Claude Code ignores the folder's permission settings. Then paste everything below the line.
 
 Claude Code must be opened **inside** the foundation folder, not a folder above it. From a folder above, the automatic checks do not run.
 
@@ -69,10 +73,10 @@ If I gave you files in Step 1, question 5, do not move them yet. Make a table wi
 Search the whole folder for passwords, tokens, API keys, `.env` files, login files and personal data about customers or patients. List each file and the reason. Do not open or print a secret value. Do not copy these files into the foundation.
 
 **Step 10. Connect the other surfaces.**
-There are two plugins. Rename this folder's plugin from `client-foundation` to `<company>-foundation` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, and set the marketplace `owner` name to my company. Then tell me how to install both:
-- **The shared foundation plugin** (the rules, the tour, find-next-task, expand-the-foundation, connect-a-system). It comes from the kit repo, `Unified-Support-Solutions/client-foundation-kit`. In Claude (desktop or claude.ai), open Customize > Plugins > Add > Add marketplace, choose that repo, turn on "Sync automatically", and install **foundation**. In Claude Code: `/plugin install foundation --marketplace Unified-Support-Solutions/client-foundation-kit`. The repo is private: my GitHub account, or the Claude GitHub App, needs read access first. Ask our consultant.
-- **This folder's plugin** (my own task skills). Push this folder to a private GitHub repo my company owns, then add it as a marketplace the same way and install it.
-- If I use Chat, make a claude.ai Project and add this folder's repo under project knowledge > GitHub. Press "Sync now" after each change.
+Rename this folder's plugin from `client-foundation` to `<company>-foundation` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, and set the marketplace `owner` name to my company. Then:
+- **Check the shared foundation plugin in Claude Code.** It was added from the release folder before setup. Run `/plugin` and confirm **foundation** is installed. If it is not, tell me the two commands from the setup instructions; do not try another way.
+- **Cowork, if I use it.** In the Claude desktop app, open Customize > Plugins and add the shared foundation plugin from the release folder, then add this foundation folder as the working folder. Tell me plainly: in Cowork the skills carry the rules, but the automatic checks that run in Claude Code are not documented to run there, so changes in connected apps rely on the skill's instructions and my approval.
+- **This folder's own plugin** (my task skills, so they show in `/skills` and in Cowork). Push this folder to a private GitHub repo my company owns, then add that repo as a marketplace (`/plugin marketplace add <owner>/<repo>`) and install `<company>-foundation`. Never add this folder itself as a marketplace or plugin by its path: Claude Code then protects every file in it and refuses to edit them. Until the repo exists, the session briefing lists my task skills and you read them from `3-intelligence/skills/`.
 
 **Step 11. Report.**
 Give me one page:

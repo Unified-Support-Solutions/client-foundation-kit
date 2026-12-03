@@ -4,3 +4,4 @@ kit/.claude/state/
 kit/CLAUDE.local.md
 testing/eval-results/
 plugin/evals/results/
+dist/

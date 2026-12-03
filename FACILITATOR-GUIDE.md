@@ -10,7 +10,9 @@ For the person who leads a client through the foundation on a call. The client c
 - [ ] The plugin is installed on their account (Customize > Plugins), if they use Chat or Cowork.
 - [ ] You know their first task and its baseline (`4-trust/results.md`).
 - [ ] If you will show part 5 with a live system, one app is connected and its row in `4-trust/system-access.md` says `ask`.
-- [ ] The client has read access to `Unified-Support-Solutions/client-foundation-kit` (outside collaborator, read only, or the Claude GitHub App), and both plugins are installed: **foundation** from the kit repo, and their own from their repo. Neither is loaded from the foundation folder itself. Claude Code protects every file inside a loaded plugin's folder, so loading the working folder as a plugin (for example with `--plugin-dir .`) makes Claude refuse to edit any file in it, calling each one "sensitive". Found in the 2026-11-28 test tour.
+- [ ] The client has the release zip unzipped in a folder that stays (the shared skills are read from it), and `/plugin` in Claude Code shows **foundation** installed with `--scope local`. Client access to the kit repo is not open yet (Ryan, 2026-12-02); updates come as a new zip.
+- [ ] Neither plugin is loaded from the foundation folder itself. Claude Code protects every file inside a loaded plugin's folder, so loading the working folder as a plugin (for example with `--plugin-dir .`) makes Claude refuse to edit any file in it, calling each one "sensitive". Found in the 2026-11-28 test tour.
+- [ ] If they use Cowork: the shared plugin is added in the desktop app, and they know the automatic checks are a Claude Code feature (say it plainly on the call).
 
 ## On the call
 The client drives. Ask them to share their screen and type `Give me the foundation tour.` Claude runs the `foundation-tour` skill. Your job is to slow it down, connect each part to their business, and answer worries.

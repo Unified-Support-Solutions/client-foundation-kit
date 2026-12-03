@@ -4,7 +4,7 @@ A working foundation for a client who uses Claude: their folder in the five laye
 
 **How it grows:** start with one task the client does again and again. Record how it is done today (the baseline), build only the context that task needs, run it once for real, and measure the result. Later tasks fill the other layers. The value is a practice that gets measurably better, not the folders themselves.
 
-**Version:** 0.6.0 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
+**Version:** 0.6.1 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
 
 **Repo:** private, `Unified-Support-Solutions/client-foundation-kit`. Local clone in MainBrain: `.products/client-foundation-kit/` (MainBrain's git ignores it; this repo records it).
 
@@ -21,10 +21,11 @@ A working foundation for a client who uses Claude: their folder in the five laye
 | See the end-to-end test and what it found | `docs/tour-test-2026-11-28.md`, raw transcript in `docs/tour-transcript-2026-11-28.md` |
 | Test the kit again after a change | `testing/README.md`, and `docs/skill-evals.md` for the skill evals |
 
-Install the shared skills in Claude Code (the client needs read access to this repo first):
+Clients get the kit as a release zip (`sh scripts/build-release-zip.sh`) and install the shared skills from the unzipped folder, with no access to this repo (Ryan, 2026-12-02: repo access opens once the foundation is proven with a client):
 
 ```
-/plugin install foundation --marketplace Unified-Support-Solutions/client-foundation-kit
+claude plugin marketplace add ~/client-foundation-kit-<version> --scope local
+claude plugin install foundation@client-foundation-kit --scope local
 ```
 
 ## Folder map
@@ -40,20 +41,21 @@ client-foundation-kit/
   kit/                    the folder the client receives (install it, or zip it); holds the hooks and tools
   docs/                   overview page, build record, tour test and transcript
   testing/                fake CRM and turn script for simulated-client tests
+  scripts/                build-release-zip.sh: the zip a client receives, built from a release tag
   .github/workflows/      runs the hook tests and validates both plugins on every push
 ```
 
 ## How to hand it over
-1. **New folder:** zip `kit/` as `<client>-foundation.zip`, or copy it into a new private repo the client owns. **Existing project:** `node kit/.claude/install.mjs <project>` to preview, then add `--apply`. It never overwrites: it merges hooks and `.gitignore` lines, and links an existing `CLAUDE.md` to `FOUNDATION.md`.
-2. Send it with the text of `SETUP-PROMPT.md`. Give the client read access to this repo so they can install the shared plugin.
+1. Build the release zip: `sh scripts/build-release-zip.sh` (from the current release tag) makes `dist/client-foundation-kit-<version>.zip`. It holds `kit/`, the shared plugin, the setup prompt and the overview page; nothing from `testing/` or `docs/plans/`.
+2. Send it with `SETUP-PROMPT.md`. Its opening steps (in Terminal) unzip it, run the installer into a new folder or an existing project (it never overwrites: it merges hooks and `.gitignore` lines, and links an existing `CLAUDE.md` to `FOUNDATION.md`), and add the shared plugin from the unzipped folder with `--scope local`.
 3. After setup, run the tour together (`FACILITATOR-GUIDE.md`).
 4. On each check-in: run `node .claude/hooks/check.mjs` with them, read their latest weekly review, and collect its kit feedback.
 
 ## How clients get updates
-- **Shared skills** (`plugin/skills/`) update on their own: clients install the **foundation** plugin from this repo's marketplace with "Sync automatically" on.
+- **Shared skills** (`plugin/skills/`) update with a new release zip: unzip it to the same folder as the old one (or add the new folder with the same `marketplace add` command), then `claude plugin update foundation@client-foundation-kit`. Once a client has repo access, they install from this repo's marketplace with "Sync automatically" on instead.
 - **Tools** (hooks, `check.mjs`, `test.mjs`, the installer) are fingerprinted at install (`.claude/kit-manifest.json`). An upgrade replaces a tool only if it is unchanged since install, or, for installs made before fingerprints, only if it matches a released kit version (`kit-known-hashes.json`); anything else is kept and listed. Replaced files are backed up in `.claude/state/upgrade-backup/`. Every write is checked first: no symlink anywhere on the path (dangling ones included) and nothing outside the folder. Upgrades also widen old hook matchers to the kit's coverage. They update with `node <this repo>/kit/.claude/install.mjs <client folder> --upgrade`, preview first, then `--apply`. It never changes the client's content.
 - **Releasing:** bump `plugin/.claude-plugin/plugin.json`, `kit/.claude/KIT_VERSION` and `CHANGELOG.md` together (CI checks the two versions agree), then tag `vX.Y.Z`.
-- **Access:** the repo is private. Clients need read access to install the shared plugin: add them as read-only outside collaborators, or grant the Claude GitHub App access.
+- **Access:** the repo is private and clients do not have access yet (Ryan, 2026-12-02). When it opens: read-only outside collaborators, or the Claude GitHub App.
 
 ## What is in it
 

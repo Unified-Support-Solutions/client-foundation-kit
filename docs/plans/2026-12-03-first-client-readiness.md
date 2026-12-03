@@ -26,6 +26,8 @@ The work is sized in phases. Each phase ends when its readiness signal appears.
 - **The setup prompt does not mention the "trust this folder" question.** Claude Code ignores the folder's permission settings until the folder is trusted. Only the facilitator guide covers it.
 - **The overview page is behind the kit.** It does not yet cover evals, hidden instructions or context rot. It has not had a Ryan-voice pass.
 - **The explainer video is a draft.** It has three open decisions in `docs/video/client-foundation-kit-explainer-script.md` and is not published.
+- **The client's own plugin (their task skills) must never be installed from the foundation folder by its path.** A folder-source marketplace is read in place, which would make Claude Code protect every file in the foundation (the 2026-11-28 "sensitive file" failure). It goes through the client's own private GitHub repo; until then, the session briefing lists the task skills by path.
+- **A folder-source marketplace is registered for the whole computer user** (`~/.claude/plugins/known_marketplaces.json`), and the plugin is read from the unzipped release folder, so that folder has to stay where it is. Testing this route on Ryan's Mac left entries in his own registry; they were removed with `claude plugin uninstall` and `marketplace remove`. Rehearse on a second user account so this cannot happen again.
 - **Still untested anywhere:**
   - interactive commands (`/memory`, `/hooks`, `/skills`)
   - real permission prompts
@@ -34,7 +36,11 @@ The work is sized in phases. Each phase ends when its readiness signal appears.
   - a real connected app (only the fake CRM has been used)
   - `expand-the-foundation` step by step
 
-## Phase 0. Decisions before anything else (Ryan)
+## Phase 0. Decisions before anything else (Ryan) (**done**, 2026-12-03)
+
+**Ruled:** release zip with local install; Mac; Claude Code plus Cowork; no regulated data (dreaming on, proposals local).
+
+The questions as they were put:
 
 1. **How the client gets the shared skills.** Recommended: a release zip, installed with the local-copy route, Claude Code only for the first client. Updates come as a new zip until repo access opens.
 2. **Which computer and system the client uses.** macOS and Linux have the sandbox and tested scheduling. On Windows, the sandbox does not exist and scheduling is untested, so dreaming would be off or tested first.
@@ -47,9 +53,9 @@ The work is sized in phases. Each phase ends when its readiness signal appears.
 
 | Item | Change | Ready when |
 |---|---|---|
-| 1.1 Release zip | A script that builds `client-foundation-kit-<version>.zip` from the tag. It holds `kit/`, `plugin/`, `.claude-plugin/marketplace.json`, `SETUP-PROMPT.md` and the overview. | The zip installs on a clean folder, and the plugin installs from it with `--scope local` |
-| 1.2 Setup prompt | Add a step 0: open Claude Code inside the folder and accept "trust this folder". Rewrite Step 10 for the zip route, using `--scope local`. Keep the GitHub route as "later". | A read-through against the rehearsal finds no step that fails |
-| 1.3 Facilitator guide | Match the checklist to the zip route, and add the plugin-scope note. | Same read-through |
+| 1.1 Release zip (**done**: `scripts/build-release-zip.sh`; tested from the zip on 2026-12-03, plugin path landed only in the gitignored `settings.local.json`) | A script that builds `client-foundation-kit-<version>.zip` from the tag. It holds `kit/`, `plugin/`, `.claude-plugin/marketplace.json`, `SETUP-PROMPT.md` and the overview. | The zip installs on a clean folder, and the plugin installs from it with `--scope local` |
+| 1.2 Setup prompt (**done**) | Add a step 0: open Claude Code inside the folder and accept "trust this folder". Rewrite Step 10 for the zip route, using `--scope local`. Keep the GitHub route as "later". | A read-through against the rehearsal finds no step that fails |
+| 1.3 Facilitator guide (**done**) | Match the checklist to the zip route, and add the plugin-scope note. | Same read-through |
 | 1.4 The explanation | Update the overview page (evals, hidden instructions, `/clear`, dreaming, the weekly review). Run a Ryan-voice pass on it and on the talk track below. Republish to the same URL. | Ryan approves the text |
 | 1.5 Video (optional) | Decide the three open questions, or leave the video out of the first session. | Ryan's call recorded |
 
@@ -71,6 +77,11 @@ The work is sized in phases. Each phase ends when its readiness signal appears.
 | Real connected app | One app the client really uses, connected read-only, with Write at `ask` | A read works; a write asks; the action log records the write with no content |
 | Weekly review | Run `weekly-review` after the setup session | A review file in `4-trust/reviews/`, with a "Kit feedback" section |
 | Dreaming | Schedule it, then `--status` | Scheduled; one manual run saves proposals in `.claude/state/dreams/` |
+| Client's own plugin | Push the folder to a private GitHub repo, add it as a marketplace, install `<company>-foundation` | `/skills` shows the task skill; an edit to a file in the folder still works (no "sensitive file" refusal) |
+| Update from a new zip | Build a test zip with a changed skill line, unzip it over the old folder, `claude plugin update foundation@client-foundation-kit` | The changed line is in the skill Claude loads |
+| Cowork: plugin | In the desktop app, add the shared plugin from the release folder (Customize > Plugins) | The seven skills appear in Cowork. If a folder cannot be added there, this is the finding: Cowork then needs the GitHub route, which needs a ruling on repo access |
+| Cowork: the folder | Open the foundation folder in Cowork; ask a question that uses one ontology term | The answer uses the term's definition |
+| Cowork: safeguards | In Cowork, ask Claude to read `.env` and to change a connected app | Record what happens. Expected: no hook runs, so only the skill's rules and Cowork's own approvals stand between the request and the action. The client hears this plainly |
 
 **Ready when:** every row passes, or a failing row is fixed in the kit with a test and a new release.
 

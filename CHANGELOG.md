@@ -2,6 +2,13 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.6.1 (2026-12-03)
+Getting ready for the first real client (`docs/plans/2026-12-03-first-client-readiness.md`). No change to the hooks or the installer.
+- **Release zip:** `scripts/build-release-zip.sh` builds `dist/client-foundation-kit-<version>.zip` from a release tag: the foundation, the shared plugin, the setup prompt and the overview.
+- **Shared skills without repo access:** the client adds the plugin from the unzipped release with `--scope local`, so the path stays in their own gitignored settings. Tested from the zip.
+- **Setup prompt:** new opening steps in Terminal (unzip, install, git init, add the plugin, start Claude Code and accept "trust this folder"). Step 10 covers Cowork, and says never to add the foundation folder itself as a plugin by its path.
+- **Facilitator guide and README:** match the zip route and the 2026-12-02 ruling on repo access.
+
 ## 0.6.0 (2026-12-02)
 Resolves the third Codex review (`docs/plans/2026-12-03-third-review-remediation.md`): 13 findings, each with a test that fails on 0.5.0 and passes now, except where noted. No design changes. Reviews pause after one Codex pass over this code until a real client uses the kit.
 - **Upgrades keep client edits for good:** edited files are recorded as the client's in the manifest, so a second upgrade keeps them too.
