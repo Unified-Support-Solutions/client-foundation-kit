@@ -312,6 +312,39 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   check('cost: every hook finishes in under a second (best of three)', slow.length === 0, slow.map((x) => `${x.f} ${x.ms} ms`).join(', '));
 }
 
+// Shared copy (v0.7.2): catch up at session start when it is safe; the logs merge without conflicts.
+{
+  const T = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-'));
+  const G = (cwd, ...args) => spawnSync('git', ['-c', 'user.name=Dana Reyes', '-c', 'user.email=dana@example.com', '-c', 'init.defaultBranch=main', ...args], { cwd, encoding: 'utf8' });
+  const bare = path.join(T, 'shared.git'); G(T, 'init', '-q', '--bare', bare);
+  const A = path.join(T, 'dana'); fs.cpSync(fixture, A, { recursive: true }); G(A, 'init', '-q'); G(A, 'add', '-A'); G(A, 'commit', '-qm', 'start'); G(A, 'remote', 'add', 'origin', bare); G(A, 'push', '-q', '-u', 'origin', 'HEAD:main'); G(A, 'branch', '-q', '--set-upstream-to=origin/main');
+  const B = path.join(T, 'sam'); G(T, 'clone', '-q', bare, B);
+  const brief = (dir) => { const r = spawnSync('node', [path.join(dir, '.claude/hooks/session-start.mjs')], { input: JSON.stringify({ session_id: 'sync-test' }), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dir } }); try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch { return r.stdout + r.stderr; } };
+  const row = (dir, text) => { fs.appendFileSync(path.join(dir, '4-trust/change-log.md'), `| 2026-12-04 | ${text} | x |\n`); };
+  row(A, 'Dana added a term'); G(A, 'commit', '-qam', 'Dana: term'); G(A, 'push', '-q');
+  const b1 = brief(B);
+  check('sync: a clean copy brings in the team\'s new work at session start', /brought in 1 change\(s\) from the team \(Dana Reyes\)/.test(b1) && fs.readFileSync(path.join(B, '4-trust/change-log.md'), 'utf8').includes('Dana added a term'), b1.slice(0, 300));
+  row(A, 'Dana again'); G(A, 'commit', '-qam', 'Dana: again'); G(A, 'push', '-q');
+  fs.appendFileSync(path.join(B, '1-data-identity-context/README.md'), '\nSam was here.\n');
+  const b2 = brief(B);
+  check('sync: with uncommitted work, nothing is brought in and the briefing says what is waiting', /1 change\(s\) from the team \(Dana Reyes\) are not here yet[\s\S]*not committed/.test(b2) && !fs.readFileSync(path.join(B, '4-trust/change-log.md'), 'utf8').includes('Dana again'), b2.slice(0, 300));
+  G(B, 'checkout', '-q', '--', '1-data-identity-context/README.md');
+  row(B, 'Sam ran the update'); G(B, 'commit', '-qam', 'Sam: run');
+  const b3 = brief(B);
+  check('sync: unshared commits here are named, and the team\'s work is not merged in automatically', /not shared with the team yet/.test(b3) && /not here yet/.test(b3), b3.slice(0, 300));
+  const pull = G(B, 'pull', '-q', '--no-rebase', '--no-edit');
+  const log = fs.readFileSync(path.join(B, '4-trust/change-log.md'), 'utf8');
+  check('sync: two people adding rows to the change log merge without a conflict, keeping both', pull.status === 0 && log.includes('Dana again') && log.includes('Sam ran the update') && !/<<<<<<<|>>>>>>>/.test(log), pull.stdout + pull.stderr);
+  fs.renameSync(bare, bare + '.gone');
+  check('sync: an unreachable shared copy is reported as unknown, never as up to date', /could not be reached[\s\S]*unknown/.test(brief(B)));
+  fs.renameSync(bare + '.gone', bare);
+  G(B, 'config', 'foundation.catchup', 'false');
+  check('sync: it can be turned off on one computer', !/Shared copy/.test(brief(B)));
+  const L = path.join(T, 'solo'); fs.cpSync(fixture, L, { recursive: true }); G(L, 'init', '-q');
+  check('sync: a folder with no shared copy says so', /not connected to a shared copy/.test(brief(L)));
+  fs.rmSync(T, { recursive: true, force: true });
+}
+
 // Injection watch (finding 16)
 {
   const iw = (resp) => ctx(run('injection-watch.mjs', { tool_name: 'Bash', tool_response: resp }));

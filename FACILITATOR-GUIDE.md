@@ -40,6 +40,7 @@ The client drives. Ask them to share their screen and type `Give me the foundati
 | "What happens when someone leaves?" | Their knowledge is in `3-intelligence/people/` and the skills, not in their inbox. |
 
 ## Habits to leave them with
+- **Share your work at the end of the day.** Commit and push (or use GitHub Desktop). Each session starts by bringing in the team's new work when it is safe, and the briefing says when it could not: read that line.
 - **One task per session, `/clear` between tasks.** A long session collects old detail and gets worse at following the rules. Everything that matters is in the files, so starting fresh loses nothing.
 - **Confirm, then date.** When an owner confirms a file or a term, its `checked:` date is updated. The check warns after 90 days.
 - **Keep `CLAUDE.md` short.** It loads in every session. Detail belongs in the layer files; the check warns when it grows too large.

@@ -1,6 +1,7 @@
 // SessionStart: orient. Only what CLAUDE.md cannot hold because it changes. Keep it small.
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { ROOT, emit, readStdin, stampSession, changeLogTail, toConfirmCount, skillsIndex, loadOntology, parseEntries, stageOf } from './lib.mjs';
 
 stampSession(readStdin().session_id);
@@ -38,11 +39,43 @@ function valueLine() {
   return `Value (4-trust/value.md): ${waiting.length} entr${waiting.length === 1 ? 'y' : 'ies'} not yet confirmed by the person it was for:\n${waiting.slice(-3).map((e) => `- ${e.name} (${stageOf(e)}, for ${e.fields.for || 'unknown'})`).join('\n')}\nIf their own words about it appear in this session, offer to record them. Never confirm an entry yourself.`;
 }
 
+// Catch up with the team's shared copy. Fetch (a few seconds at most, never a password prompt). Bring in the
+// team's new work only when that is safe: nothing changed here and nothing here is unshared. Otherwise say
+// what is waiting. Never merge, rebase or push. Turn it off on one computer with:
+//   git config foundation.catchup false
+function syncLine() {
+  const git = (args, timeout = 8000) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', timeout, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || 'ssh -o BatchMode=yes -o ConnectTimeout=5' } });
+  if (git(['rev-parse', '--is-inside-work-tree']).stdout.trim() !== 'true') return '';
+  if (git(['config', '--get', 'foundation.catchup']).stdout.trim() === 'false') return '';
+  const up = git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']);
+  if (up.status !== 0) return 'Shared copy: this folder is not connected to a shared copy (no upstream branch), so teammates\' changes cannot arrive here. If others use this foundation, set one up (setup Step 10).';
+  const gitDir = git(['rev-parse', '--git-dir']).stdout.trim();
+  if (['MERGE_HEAD', 'rebase-merge', 'rebase-apply'].some((f) => fs.existsSync(path.resolve(ROOT, gitDir, f)))) return 'Shared copy: a merge or rebase is in progress, so nothing was brought in. Finish it first.';
+  const f = git(['fetch', '--quiet']);
+  const reach = f.status === 0 ? '' : 'Shared copy: could not be reached (offline, or signed out), so whether teammates changed anything is unknown. ';
+  const [ahead, behind] = git(['rev-list', '--left-right', '--count', 'HEAD...@{u}']).stdout.trim().split(/\s+/).map(Number);
+  const dirty = git(['status', '--porcelain', '--untracked-files=no']).stdout.trim();
+  const who = (range) => [...new Set(git(['log', '--format=%an', range]).stdout.trim().split('\n').filter(Boolean))].join(', ');
+  if (behind > 0 && ahead === 0 && !dirty) {
+    const names = who('HEAD..@{u}');
+    const m = git(['merge', '--ff-only', '--quiet', '@{u}']);
+    if (m.status === 0) return `${reach}Shared copy: brought in ${behind} change(s) from the team (${names || 'unknown'}). Your copy is up to date.`;
+    return `${reach}Shared copy: ${behind} change(s) from the team (${names || 'unknown'}) could not be brought in automatically. Run git pull and read what it says.`;
+  }
+  const parts = [];
+  if (behind > 0) parts.push(`${behind} change(s) from the team (${who('HEAD..@{u}') || 'unknown'}) are not here yet. They were not brought in, because ${dirty ? 'this copy has changes that are not committed' : 'this copy has commits that are not shared'}. Offer to help the user commit, then pull.`);
+  if (ahead > 0) parts.push(`${ahead} change(s) made here are not shared with the team yet. Offer to push them, so teammates see them.`);
+  if (!parts.length) return reach ? reach.trim() : '';
+  return `${reach}Shared copy: ${parts.join(' ')}`;
+}
+
+const sync = syncLine();
 const log = changeLogTail(5);
 const skills = skillsIndex();
 const terms = loadOntology();
 const parts = [
   'FOUNDATION ORIENTATION',
+  sync,
   workingLine(),
   log.length ? `Last changes (4-trust/change-log.md):\n${log.join('\n')}` : 'No changes logged yet.',
   (() => { const tc = terms.filter((t) => !['confirmed', 'retired'].includes((t.status || '').toLowerCase())).length; const all = toConfirmCount(); return `Still to confirm: ${tc} term(s) in the ontology, plus ${Math.max(all - tc, 0)} other [TO CONFIRM] note(s) across the files. Do not treat them as fact.`; })(),

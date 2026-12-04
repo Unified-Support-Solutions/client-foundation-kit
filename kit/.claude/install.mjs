@@ -12,7 +12,7 @@
 // Rules:
 // - A file that already exists in the target is kept. The foundation's copy is skipped.
 // - .claude/settings.json: the foundation's hooks are added; existing hooks and settings stay.
-// - .gitignore: missing lines are added at the end; existing lines stay.
+// - .gitignore and .gitattributes: missing lines are added at the end; existing lines stay.
 // - CLAUDE.md: if one exists, the foundation's version is saved as FOUNDATION.md and the
 //   existing CLAUDE.md gets one line, "@FOUNDATION.md", which makes Claude Code load it.
 // - .claude-plugin/: if the target already has plugin files, they are kept; merge by hand.
@@ -117,7 +117,7 @@ for (const rel of files) {
     continue;
   }
   if (!exists(rel)) {
-    if (rel === 'CLAUDE.md' || rel === path.join('.claude', 'settings.json') || rel === '.gitignore') { plan.add.push(rel); actions.push(() => copy(rel)); continue; }
+    if (rel === 'CLAUDE.md' || rel === path.join('.claude', 'settings.json') || rel === '.gitignore' || rel === '.gitattributes') { plan.add.push(rel); actions.push(() => copy(rel)); continue; }
     plan.add.push(rel); actions.push(() => copy(rel)); continue;
   }
   if (read(src, rel) === read(dst, rel)) { plan.keep.push(`${rel} (already the same)`); continue; }
@@ -167,12 +167,12 @@ for (const rel of files) {
     continue;
   }
 
-  if (rel === '.gitignore') {
+  if (rel === '.gitignore' || rel === '.gitattributes') {
     const theirs = read(dst, rel);
     const have = new Set(theirs.split(/\r?\n/).map((l) => l.trim()));
     const missing = read(src, rel).split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#') && !have.has(l.trim()));
-    if (missing.length) { plan.merge.push(`.gitignore: add ${missing.length} line(s): ${missing.join(' ')}`); actions.push(() => write(rel, theirs.replace(/\s*$/, '\n') + '\n# Five-layer foundation\n' + missing.join('\n') + '\n')); }
-    else plan.keep.push('.gitignore (foundation lines already present)');
+    if (missing.length) { plan.merge.push(`${rel}: add ${missing.length} line(s): ${missing.join(' ')}`); actions.push(() => write(rel, theirs.replace(/\s*$/, '\n') + '\n# Five-layer foundation\n' + missing.join('\n') + '\n')); }
+    else plan.keep.push(`${rel} (foundation lines already present)`);
     continue;
   }
 

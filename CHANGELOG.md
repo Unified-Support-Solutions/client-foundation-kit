@@ -2,6 +2,13 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.7.2 (2026-12-04)
+A small team stays in step through the shared copy.
+- **Catch up at session start:** the briefing fetches and fast-forwards when nothing changed here and nothing here is unshared; otherwise it names what is waiting and from whom. Unreachable means unknown. Never merges, rebases or pushes. `git config foundation.catchup false` turns it off on one computer.
+- **Conflict-free logs:** `.gitattributes` with union merge for the change log, action log and results table; the installer adds its lines to an existing `.gitattributes`. Calibrated: without it, two people's appends conflict.
+- **Tests:** 7 new hook checks against a local shared copy with two teammates' folders.
+- Not built (Ryan, 2026-12-04): committing and pushing at session end, and a check or setting for sync. Commits and pushes stay with the team.
+
 ## 0.7.1 (2026-12-04)
 From the MainBrain repo-structure review of 2026-12-04: the kit's own load and cost are measured and held down.
 - **Startup load:** `check.mjs --load` reads `/context` (no model call) and fails if this folder's instruction files pass 6k tokens or the briefing passes 3k; the total is reported, with a warning above 25k, because most of it comes from the computer's own tools and connected apps. `--live` runs it too. Measured on the Northwind test client: 1.5k for the folder's files, 0.8k for the briefing, 17.9k in total on the builder's Mac.
