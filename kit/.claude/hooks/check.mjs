@@ -264,6 +264,7 @@ let shared = null;
 try { shared = JSON.parse(pl.stdout).find((p) => /^foundation@/.test(p.id)); } catch {}
 if (pl.quick) {}
 else if (pl.error) say('WARN', 'could not list plugins (Claude Code not on PATH)');
+else if (!shared && fs.existsSync(path.join(root, '.claude/skills/setup-foundation/SKILL.md'))) say('PASS', 'shared skills travel with this folder (.claude/skills); the foundation plugin is only needed for Cowork');
 else if (!shared) say('WARN', 'the shared "foundation" plugin is not installed in Claude Code: add the kit repo as a marketplace and install it (setup Step 10). If you installed it on claude.ai, it arrives at the next session start.');
 else say(shared.enabled ? 'PASS' : 'WARN', `shared foundation plugin ${shared.version}${shared.enabled ? '' : ' is installed but disabled'}`);
 const v = QUICK ? { quick: true } : spawnSync('claude', ['plugin', 'validate', '.'], { cwd: root, encoding: 'utf8', timeout: 60000 });

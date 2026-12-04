@@ -345,6 +345,21 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   fs.rmSync(T, { recursive: true, force: true });
 }
 
+// Setup mode (v0.8.0): an unset folder starts the guided setup, whatever the first message.
+{
+  const S = fs.mkdtempSync(path.join(os.tmpdir(), 'setup-')); fs.cpSync(fixture, S, { recursive: true });
+  fs.writeFileSync(path.join(S, 'CLAUDE.md'), '# CLAUDE.md: {{COMPANY}} foundation\n{{TEAM}}\n');
+  const b = (dir) => { const r = spawnSync('node', [path.join(dir, '.claude/hooks/session-start.mjs')], { input: JSON.stringify({ session_id: 'setup-test' }), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dir } }); try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch { return ''; } };
+  check('setup: an unset folder tells Claude to start the guided setup', /SETUP NOT DONE[\s\S]*setup-foundation/.test(b(S)));
+  fs.writeFileSync(path.join(S, 'CLAUDE.md'), '# CLAUDE.md: Acme foundation\nDana, Sam\n');
+  check('setup: a set-up folder does not', !/SETUP NOT DONE/.test(b(S)));
+  fs.writeFileSync(path.join(S, 'FOUNDATION.md'), '# Foundation: {{COMPANY}}\n');
+  check('setup: in an existing project, FOUNDATION.md decides', /SETUP NOT DONE: FOUNDATION\.md/.test(b(S)));
+  fs.rmSync(S, { recursive: true, force: true });
+  const kitSkills = path.join(root, '.claude/skills');
+  if (fs.existsSync(kitSkills)) check('setup: the shared skills travel with the folder', ['setup-foundation', 'find-next-task', 'foundation-tour', 'use-the-foundation'].every((n) => fs.existsSync(path.join(kitSkills, n, 'SKILL.md'))));
+}
+
 // Injection watch (finding 16)
 {
   const iw = (resp) => ctx(run('injection-watch.mjs', { tool_name: 'Bash', tool_response: resp }));

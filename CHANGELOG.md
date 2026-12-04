@@ -2,6 +2,13 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.8.0 (2026-12-04)
+Setup starts itself: open the folder in Claude Code and say hello.
+- **The setup is a skill** (`setup-foundation`): it opens with what the folder is for, asks one question at a time, and runs the steps the setup prompt held. `SETUP-PROMPT.md` is now a short guide to starting it.
+- **Shared skills travel with the folder:** `kit/.claude/skills/`, copied from `plugin/skills/` by `scripts/sync-skills.mjs`; CI fails if they drift; the installer treats them as kit files (replaced on upgrade). Claude Code needs no plugin install; the plugin is for Cowork. (Checked against the Claude Code docs: a project's marketplace settings do not install the plugin by themselves.)
+- **Setup mode:** while `CLAUDE.md` or `FOUNDATION.md` has blanks, the briefing tells Claude to start the setup whatever the first message says; `CLAUDE.md` carries the same instruction for sessions where hooks do not run.
+- **Tested:** 4 new hook checks; live, a first message of "hi" in a fresh install started the guided setup.
+
 ## 0.7.2 (2026-12-04)
 A small team stays in step through the shared copy.
 - **Catch up at session start:** the briefing fetches and fast-forwards when nothing changed here and nothing here is unshared; otherwise it names what is waiting and from whom. Unreachable means unknown. Never merges, rebases or pushes. `git config foundation.catchup false` turns it off on one computer.

@@ -69,12 +69,24 @@ function syncLine() {
   return `${reach}Shared copy: ${parts.join(' ')}`;
 }
 
+// Setup mode: while the shared rules still have blanks, the first thing this session does is the guided setup.
+function setupLine() {
+  for (const f of ['FOUNDATION.md', 'CLAUDE.md']) {
+    let t = ''; try { t = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch { continue; }
+    if (f === 'CLAUDE.md' && fs.existsSync(path.join(ROOT, 'FOUNDATION.md'))) continue;
+    if (/\{\{(COMPANY|TEAM|PRIORITIES|SYSTEMS)\}\}/.test(t)) return `SETUP NOT DONE: ${f} still has blanks. Whatever the user's first message says, start the setup-foundation skill now: welcome them, say in two or three plain sentences what this folder is for, and ask whether they are ready to begin. Do not ask them to type a command.`;
+  }
+  return '';
+}
+
+const setup = setupLine();
 const sync = syncLine();
 const log = changeLogTail(5);
 const skills = skillsIndex();
 const terms = loadOntology();
 const parts = [
   'FOUNDATION ORIENTATION',
+  setup,
   sync,
   workingLine(),
   log.length ? `Last changes (4-trust/change-log.md):\n${log.join('\n')}` : 'No changes logged yet.',
@@ -83,7 +95,7 @@ const parts = [
   valueLine(),
   reviewLine(),
   `Ontology: ${terms.length} terms in 2-customer-value-model/ontology.md. Matching definitions arrive with each prompt.`,
-  'Shared skills (foundation plugin): use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system, weekly-review, dream.',
+  'Shared skills (in .claude/skills/): setup-foundation, use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system, weekly-review, dream.',
   skills.length ? `Your task skills (3-intelligence/skills/; descriptions in /skills):\n${skills.join('\n')}` : 'No task skills yet.',
 ];
 emit('SessionStart', parts.filter(Boolean).join('\n\n').slice(0, 2000));

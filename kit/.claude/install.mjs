@@ -30,7 +30,7 @@ const upgrade = args.includes('--upgrade');
 const noDream = args.includes('--no-dream');
 const regulated = args.includes('--regulated');
 const KNOWN_HASHES = path.join('.claude', 'kit-known-hashes.json');   // the kit's release record: always replaced, never the client's
-const TOOL = (rel) => rel.startsWith(path.join('.claude', 'hooks') + path.sep) || rel === path.join('.claude', 'install.mjs') || rel === path.join('.claude', 'KIT_VERSION') || rel === KNOWN_HASHES;
+const TOOL = (rel) => rel.startsWith(path.join('.claude', 'hooks') + path.sep) || rel.startsWith(path.join('.claude', 'skills') + path.sep) || rel === path.join('.claude', 'install.mjs') || rel === path.join('.claude', 'KIT_VERSION') || rel === KNOWN_HASHES;
 const targetArg = args.find((a) => !a.startsWith('--'));
 if (!targetArg) {
   console.log('Usage: node .claude/install.mjs <target-folder> [--apply]');

@@ -1,5 +1,7 @@
 # CLAUDE.md: {{COMPANY}} foundation
 
+If this file still has blanks in double curly brackets (the company name, the team, the priorities), the folder is not set up yet: use the `setup-foundation` skill to guide the person through setup, whatever they asked.
+
 This file is shared by everyone who uses this folder. Each person keeps their own role and priorities in `CLAUDE.local.md`, which stays on their computer.
 
 ## Who we are

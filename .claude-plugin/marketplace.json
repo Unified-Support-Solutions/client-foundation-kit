@@ -8,7 +8,7 @@
     {
       "name": "foundation",
       "source": "./plugin",
-      "description": "Shared foundation skills: use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system, weekly-review, dream."
+      "description": "Shared foundation skills: setup-foundation, use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system, weekly-review, dream."
     }
   ]
 }

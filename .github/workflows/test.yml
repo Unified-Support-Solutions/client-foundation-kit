@@ -10,6 +10,8 @@ jobs:
         with: { node-version: '22' }
       - name: Hook tests
         run: node kit/.claude/hooks/test.mjs
+      - name: The folder's shared skills match the plugin
+        run: node scripts/sync-skills.mjs --check
       - name: Installer and upgrade tests
         run: node testing/installer-test.mjs
       - name: Install Claude Code (for plugin validation only; no login needed)
