@@ -33,7 +33,7 @@ const claude = importMode ? rd('FOUNDATION.md') : rd('CLAUDE.md');
 if (!claude) say('FAIL', 'CLAUDE.md is missing');
 else {
   const blanks = claude.match(/\{\{[A-Z_]+\}\}/g) || [];
-  blanks.length ? say('FAIL', `${importMode ? 'FOUNDATION.md' : 'CLAUDE.md'} still has blanks: ${[...new Set(blanks)].join(' ')}. Run the setup prompt.`) : say('PASS', `${importMode ? 'FOUNDATION.md' : 'CLAUDE.md'} filled in`);
+  blanks.length ? say('FAIL', `${importMode ? 'FOUNDATION.md' : 'CLAUDE.md'} still has blanks: ${[...new Set(blanks)].join(' ')}. Open Claude Code in this folder and say hi: the guided setup starts.`) : say('PASS', `${importMode ? 'FOUNDATION.md' : 'CLAUDE.md'} filled in`);
 }
 const local = rd('CLAUDE.local.md');
 if (!local) say('WARN', 'no CLAUDE.local.md on this computer: copy CLAUDE.local.example.md and fill in who you are');

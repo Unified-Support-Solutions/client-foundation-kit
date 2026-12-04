@@ -4,7 +4,7 @@ A working foundation for a client who uses Claude: their folder in the five laye
 
 **How it grows:** start with one task the client does again and again. Record how it is done today (the baseline), build only the context that task needs, run it once for real, and measure the result. Later tasks fill the other layers. The value is a practice that gets measurably better, not the folders themselves.
 
-**Version:** 0.8.0 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
+**Version:** 0.8.1 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
 
 **Repo:** private, `Unified-Support-Solutions/client-foundation-kit`. Local clone in MainBrain: `.products/client-foundation-kit/` (MainBrain's git ignores it; this repo records it).
 
@@ -54,7 +54,7 @@ client-foundation-kit/
 ## How clients get updates
 - **Shared skills** (`plugin/skills/`) update with a new release zip: unzip it to the same folder as the old one (or add the new folder with the same `marketplace add` command), then `claude plugin update foundation@client-foundation-kit`. Once a client has repo access, they install from this repo's marketplace with "Sync automatically" on instead.
 - **Tools** (hooks, `check.mjs`, `test.mjs`, the installer) are fingerprinted at install (`.claude/kit-manifest.json`). An upgrade replaces a tool only if it is unchanged since install, or, for installs made before fingerprints, only if it matches a released kit version (`kit-known-hashes.json`); anything else is kept and listed. Replaced files are backed up in `.claude/state/upgrade-backup/`. Every write is checked first: no symlink anywhere on the path (dangling ones included) and nothing outside the folder. Upgrades also widen old hook matchers to the kit's coverage. They update with `node <this repo>/kit/.claude/install.mjs <client folder> --upgrade`, preview first, then `--apply`. It never changes the client's content.
-- **Releasing:** bump `plugin/.claude-plugin/plugin.json`, `kit/.claude/KIT_VERSION` and `CHANGELOG.md` together (CI checks the two versions agree), then tag `vX.Y.Z`.
+- **Releasing:** bump `plugin/.claude-plugin/plugin.json`, `kit/.claude/KIT_VERSION` and `CHANGELOG.md` together (CI checks the two versions agree), then tag `vX.Y.Z`. Then refresh the template repo (`Unified-Support-Solutions/client-foundation-template`): `sh scripts/build-template.sh` builds its contents from the tag through a real install, so the kit's fingerprints are in place for later upgrades; commit them there as "Release vX.Y.Z".
 - **Access:** the repo is private and clients do not have access yet (Ryan, 2026-12-02). When it opens: read-only outside collaborators, or the Claude GitHub App.
 
 ## What is in it

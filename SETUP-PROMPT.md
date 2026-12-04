@@ -3,7 +3,7 @@
 The setup is a skill that comes with the foundation folder (`setup-foundation`). Nobody pastes a prompt.
 
 **The simple route: open the folder and say hello.**
-1. Get the foundation folder onto the client's computer. Either use the template repo (once it exists, "Use this template" on GitHub makes the client's own private copy), or run the installer: `node <kit>/kit/.claude/install.mjs ~/<Company>-foundation --apply`.
+1. Get the foundation folder onto the client's computer. Either use the template repo (https://github.com/Unified-Support-Solutions/client-foundation-template: "Use this template" makes the client's own private copy, then clone it or open it in Claude Code), or run the installer: `node <kit>/kit/.claude/install.mjs ~/<Company>-foundation --apply`.
 2. In the Claude desktop app, open the **Code** tab and start a session in that folder. In the terminal, run `claude` inside the folder. If asked whether to trust the folder, say yes: until then, Claude Code ignores the folder's permission settings.
 3. Type anything, for example "hi". Claude cannot speak first, so the person sends the first message. While the folder is not set up, the session briefing tells Claude to start the guided setup, whatever that message says.
 

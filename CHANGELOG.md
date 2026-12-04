@@ -2,6 +2,11 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.8.1 (2026-12-04)
+- **Template repo:** `Unified-Support-Solutions/client-foundation-template`, a GitHub template holding just the foundation folder. `scripts/build-template.sh` builds it from a release tag through a real install, so the kit's fingerprints ship with it and later upgrades recognize every kit file.
+- The check's unfilled-blanks line now says to open Claude Code and say hi.
+- The repository's history was rewritten to remove client names from the build record and early READMEs (Ryan, 2026-12-04). Commit ids from before this change no longer match.
+
 ## 0.8.0 (2026-12-04)
 Setup starts itself: open the folder in Claude Code and say hello.
 - **The setup is a skill** (`setup-foundation`): it opens with what the folder is for, asks one question at a time, and runs the steps the setup prompt held. `SETUP-PROMPT.md` is now a short guide to starting it.
