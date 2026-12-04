@@ -1,6 +1,6 @@
 # Layer 4: Trust
 
-This layer says why the work can be trusted. It is usually the emptiest layer. It has four parts.
+This layer says why the work can be trusted. It is usually the emptiest layer.
 
 | Part | Question it answers | Example file |
 |---|---|---|
@@ -8,7 +8,8 @@ This layer says why the work can be trusted. It is usually the emptiest layer. I
 | Safety | What must never happen? | `never-do.md` |
 | Quality | How is work checked before it acts? | `checks.md` |
 | Observability | What was done, by whom, and why? | `change-log.md` |
-| Results | Did the work get better? | `results.md` |
+| Results | Did the work get faster and better? | `results.md` |
+| Value | Did it land for the person it was for, in their words? | `value.md` |
 | Decisions | What did we decide, who decided, and why? | `decisions.md` |
 | Actions | What did Claude change in outside systems? (written automatically) | `actions.md` |
 | Weekly reviews | What did the week teach, and what changed because of it? | `reviews/` |

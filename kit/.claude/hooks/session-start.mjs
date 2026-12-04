@@ -1,7 +1,7 @@
 // SessionStart: orient. Only what CLAUDE.md cannot hold because it changes. Keep it small.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, emit, readStdin, stampSession, changeLogTail, toConfirmCount, skillsIndex, loadOntology } from './lib.mjs';
+import { ROOT, emit, readStdin, stampSession, changeLogTail, toConfirmCount, skillsIndex, loadOntology, parseEntries, stageOf } from './lib.mjs';
 
 stampSession(readStdin().session_id);
 
@@ -30,6 +30,14 @@ function workingLine() {
   } catch { return ''; }
 }
 
+// What landed, and for whom: only the entries still waiting on someone.
+function valueLine() {
+  let v = []; try { v = parseEntries(fs.readFileSync(path.join(ROOT, '4-trust/value.md'), 'utf8')); } catch { return ''; }
+  const waiting = v.filter((e) => ['expected', 'witnessed', 'shown'].includes(stageOf(e)));
+  if (!waiting.length) return '';
+  return `Value (4-trust/value.md): ${waiting.length} entr${waiting.length === 1 ? 'y' : 'ies'} not yet confirmed by the person it was for:\n${waiting.slice(-3).map((e) => `- ${e.name} (${stageOf(e)}, for ${e.fields.for || 'unknown'})`).join('\n')}\nIf their own words about it appear in this session, offer to record them. Never confirm an entry yourself.`;
+}
+
 const log = changeLogTail(5);
 const skills = skillsIndex();
 const terms = loadOntology();
@@ -39,6 +47,7 @@ const parts = [
   log.length ? `Last changes (4-trust/change-log.md):\n${log.join('\n')}` : 'No changes logged yet.',
   (() => { const tc = terms.filter((t) => !['confirmed', 'retired'].includes((t.status || '').toLowerCase())).length; const all = toConfirmCount(); return `Still to confirm: ${tc} term(s) in the ontology, plus ${Math.max(all - tc, 0)} other [TO CONFIRM] note(s) across the files. Do not treat them as fact.`; })(),
   resultsLine(),
+  valueLine(),
   reviewLine(),
   `Ontology: ${terms.length} terms in 2-customer-value-model/ontology.md. Matching definitions arrive with each prompt.`,
   'Shared skills (foundation plugin): use-the-foundation, foundation-tour, find-next-task, expand-the-foundation, connect-a-system, weekly-review, dream.',

@@ -230,3 +230,39 @@ export function isConnectorWrite(tool, input = {}, server = '') {
   if (!ops || !ops.has(t)) return true;
   return nestedOps(input).some((v) => v && !READ_VERBS.test(v));
 }
+
+// Entries in 2-customer-value-model/intentions.md and 4-trust/value.md: "## Name" headings, each followed
+// by "- key: value" lines and indented "  - YYYY-MM-DD: note" lines. Text inside code blocks is not read.
+export const VALUE_STAGES = ['expected', 'witnessed', 'shown', 'confirmed', 'settled'];
+export function parseEntries(text) {
+  const out = []; let cur = null, fence = false;
+  for (const line of String(text || '').split(/\r?\n/)) {
+    if (/^\s*```/.test(line)) { fence = !fence; continue; }
+    if (fence) continue;
+    const h = line.match(/^##\s+(.+?)\s*$/);
+    if (h) { cur = { name: h[1], fields: {}, notes: [] }; out.push(cur); continue; }
+    if (!cur) continue;
+    const n = line.match(/^\s{2,}-\s*(\d{4}-\d{2}-\d{2}.*)$/);
+    if (n) { cur.notes.push(n[1].trim()); continue; }
+    const f = line.match(/^-\s*([a-z][a-z ]*?)\s*:\s*(.*)$/i);
+    if (f) cur.fields[f[1].toLowerCase().trim()] = f[2].trim();
+  }
+  return out;
+}
+export const stageOf = (e) => String(e.fields.stage || '').toLowerCase().replace(/[`*]/g, '').trim();
+// The rules every entry in 4-trust/value.md must meet. Returns plain-language problems (empty when fine).
+export function valueProblems(entries) {
+  const out = [];
+  for (const e of entries) {
+    const st = stageOf(e);
+    if (!VALUE_STAGES.includes(st)) { out.push(`"${e.name}" has no known stage (expected, witnessed, shown, confirmed or settled).`); continue; }
+    if (!e.fields.for) out.push(`"${e.name}" does not say who it is for.`);
+    const at = VALUE_STAGES.indexOf(st);
+    if (at >= 1 && !e.fields.evidence) out.push(`"${e.name}" is at ${st} but does not say where it happened (evidence).`);
+    if (at >= 3) {
+      const w = e.fields['their words'] || '';
+      if (!/["\u201c][^"\u201d]{3,}["\u201d]/.test(w) || !/\([^)]{3,}\)/.test(w)) out.push(`"${e.name}" is at ${st}, so "their words" must quote the receiver exactly, with the source in brackets.`);
+    }
+  }
+  return out;
+}

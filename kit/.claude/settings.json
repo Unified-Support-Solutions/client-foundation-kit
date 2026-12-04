@@ -48,6 +48,7 @@
         "./4-trust/system-access.md",
         "./4-trust/decisions.md",
         "./4-trust/actions.md",
+        "./4-trust/value.md",
         "./4-trust/read-operations.md",
         "./4-trust/dreaming.md",
         "./.claude/settings.json",

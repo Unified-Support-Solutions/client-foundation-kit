@@ -11,6 +11,7 @@ The foundation gets better only when what the week taught is written back into i
 - Use only the evidence. Every finding cites its source: a change-log line, a results row, a decision, a check line. If there is not enough evidence (for example, one run of a task), say so and do not draw a trend.
 - Propose, never change silently. Apply a proposal only after the user approves that proposal.
 - Do not update a `checked:` date, confirm a term, or set any system to `Write: yes`. Those belong to the owner, and to a recorded decision.
+- Do not record a value entry as "confirmed" or "settled". The receiver's words confirm it, and a person records it.
 - Keep it short. Three to five proposals that matter beat a long list.
 
 ## Step 1. Gather the evidence
@@ -19,7 +20,9 @@ In Claude Code, run `node .claude/hooks/week-data.mjs` (add `--days 14` if the l
 Also read the previous review in `4-trust/reviews/`, if there is one, and note which of its proposals were done. Then read the dream files listed in `dream_files_this_period` (local in `.claude/state/dreams/`, or `_inbox/dreams/` if the team shares them): their proposals come from past conversations. Check each one against the evidence, and carry the sound ones into Step 3 marked "from the dream". Drop any that repeat a proposal already decided.
 
 ## Step 2. What happened
-Write, short:
+Write, short, and start with value:
+- **Did it land?** For each intention, compare what was hoped with what landed, in words. Use `value_entries_this_period` and `value_entries_waiting`. Ask the question: did what landed serve the intention behind the work? Quote the receiver's words where there are some. Never give a percentage or a score: if some entries did not land, say which ones and what to look at. The Value-First Team calls this Return on Intention.
+- **Waiting on someone:** entries at "witnessed" or "shown" that the receiver has not spoken to. Propose who asks them, and how.
 - **Results:** for each task run this week, the before and after (time, corrections, what was missing). Is the task getting better, the same or worse? Say "too few runs to tell" when that is true.
 - **What went wrong:** corrections that repeat, things that were missing, warnings from the check.
 - **What changed:** files and decisions from the change log.
@@ -32,6 +35,7 @@ For each proposal: what to do, why (with its evidence), who owns it, and the eff
 - A task skill that is not being used, or results not being recorded.
 - The next task from `3-intelligence/task-candidates.md`, if the current one has settled.
 - Session habits, if the evidence shows a problem (for example, long sessions, or `/clear` not used).
+- A task with results but no intention: who is it for? An intention that no entry has reached in weeks: is it still the right work?
 
 **For your foundation** (files Claude can change once you approve):
 - A step to add to a task skill, from a correction that repeats.
@@ -51,6 +55,6 @@ Show the proposals as a numbered list. Ask the user which to apply now, which to
 3. Record each change that alters how the team works in `4-trust/decisions.md`.
 
 ## Step 5. Write the review
-Save `4-trust/reviews/<today's date>.md` with these sections: Period · Results · What went wrong · Proposals (each marked applied, left or dropped, with the reason) · Kit feedback · Next week's focus (one or two items). Add one line to `4-trust/change-log.md`: weekly review done, and how many proposals were applied.
+Save `4-trust/reviews/<today's date>.md` with these sections: Period · Did it land · Results · What went wrong · Proposals (each marked applied, left or dropped, with the reason) · Kit feedback · Next week's focus (one or two items). Add one line to `4-trust/change-log.md`: weekly review done, and how many proposals were applied.
 
 Tell the user where the kit feedback is, so their consultant can collect it.

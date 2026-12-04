@@ -39,7 +39,8 @@ Ask me these questions about the task I chose, one at a time:
    - what is usually missing or wrong.
    If you do not know a number, give your best estimate and say it is an estimate.
 2. Which systems, documents and people does the task depend on?
-3. Which words does the task use that someone new could get wrong? For each word, tell me what it means, the other words people use for it, where it lives in your systems, who knows it best, and the word it gets mixed up with. Three to five words are enough.
+3. Who receives the result of this task, and what needs to change for them when it goes well? Name a person or a team.
+4. Which words does the task use that someone new could get wrong? For each word, tell me what it means, the other words people use for it, where it lives in your systems, who knows it best, and the word it gets mixed up with. Three to five words are enough.
 
 **Step 4. Fill in `CLAUDE.md` and `CLAUDE.local.md`.**
 `CLAUDE.md` is shared by everyone who uses this folder (in an existing project, the foundation's shared rules are in `FOUNDATION.md`: fill the blanks there). Fill its blanks with the company, the team from Step 1, our shared priorities and the systems. Fill the blanks in `4-trust/change-log.md` too. Use today's date.
@@ -48,12 +49,13 @@ Show me both files.
 
 **Step 5. Record the baseline.**
 In `4-trust/results.md`, add a row for the chosen task. Fill in the "Before" column from Step 3, question 1. Mark each estimate as "(est.)". Leave "After" and "Keep?" blank.
+Then write the task's intention in `2-customer-value-model/intentions.md` from Step 3, question 3: who it is for, and what needs to change for them. Replace the example. Time saved shows whether the task got faster. The intention is how we will see whether it helped the person it is for.
 
 **Step 6. Build only what the task needs.**
 From my answers in Step 3, make:
 - `1-data-identity-context/systems.md`: only the systems the task uses
 - `3-intelligence/people/`: one short file per person the task depends on
-- `2-customer-value-model/ontology.md`: the words from Step 3, question 3. Replace the three example terms. Keep the labels exactly. Set every status to `to-confirm`. Set `source: interview` and leave `checked` blank.
+- `2-customer-value-model/ontology.md`: the words from Step 3, question 4. Replace the three example terms. Keep the labels exactly. Set every status to `to-confirm`. Set `source: interview` and leave `checked` blank.
 - `4-trust/system-access.md`: one row for each system the task uses. Set `Write` to `ask` with me as the approver, unless I say `no`. Never start at `yes`.
 - `3-intelligence/skills/<task-name>/SKILL.md`: the task as a skill. Start with the header (`name`, and a `description` that begins "Use when"). Then add the sections `## Inputs`, `## Steps`, `## Checks before the result is used`, `## Done when` and `## Stop and ask when`, from my answers.
 Write only what I told you. Mark anything you do not know as `[TO CONFIRM]`. Do not fill the other layers yet. Start each file you write with `owner:` and `checked:` lines; use today's date for `checked` only where I confirmed the content.
@@ -64,6 +66,7 @@ Use the skill on this week's real instance of the task. Separate fact from assum
 - the corrections I made
 - what was still missing.
 Then ask me: "Is this better than before? Keep, change or drop?" Write my answer in "Keep?".
+If the result went to the person it is for, add an entry to `4-trust/value.md` at "expected" (or "witnessed", with where it happened). Replace the example. When they say what changed for them, I record their words.
 Then save this run as the skill's first test case: copy the input to `3-intelligence/skills/<task-name>/evals/first-run/input.md`, with private details changed. Ask me what a good result must include, must not include and must flag, and write my answers in `expected.md` with `written by:` and my name. Do not write the checklist yourself.
 
 **Step 8. Bring in my existing files.**
@@ -81,6 +84,7 @@ Rename this folder's plugin from `client-foundation` to `<company>-foundation` i
 **Step 11. Report.**
 Give me one page:
 - the before and after for the task, from `4-trust/results.md`
+- who the task is for, and what needs to change for them
 - what you built, and what is still `[TO CONFIRM]`
 - the files you brought in, and the files in `_inbox/`
 - anything sensitive from Step 9

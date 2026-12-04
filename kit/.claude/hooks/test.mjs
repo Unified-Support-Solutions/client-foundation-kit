@@ -37,6 +37,8 @@ fs.writeFileSync(path.join(fixture, '4-trust/dreaming.md'), '# Dreaming\n\n- Dre
 fs.writeFileSync(path.join(fixture, '4-trust/read-operations.md'), '# Read operations\n\n');
 fs.writeFileSync(path.join(fixture, '4-trust/system-access.md'), '# System access\n\n| System | Connector | Read | Write | Approver | Notes |\n|---|---|---|---|---|---|\n');
 fs.rmSync(path.join(fixture, '_inbox/dreams'), { recursive: true, force: true });
+fs.writeFileSync(path.join(fixture, '2-customer-value-model/intentions.md'), '# Intentions\n\n```\n## Example\n- for: nobody\n```\n');
+fs.writeFileSync(path.join(fixture, '4-trust/value.md'), '# What landed\n\n```\n## Example in a code block\n- stage: confirmed\n```\n');
 fs.mkdirSync(path.join(fixture, '3-intelligence/skills/sample-task'), { recursive: true });
 fs.writeFileSync(path.join(fixture, '3-intelligence/skills/sample-task/SKILL.md'), '---\nname: sample-task\ndescription: Use when testing.\n---\n');
 process.on('exit', () => fs.rmSync(fixture, { recursive: true, force: true }));
@@ -245,6 +247,41 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   check('access rows match exactly: an unlisted server with "crm" in its name asks', sg('mcp__unlisted_crm_archive__delete_record') === 'ask', sg('mcp__unlisted_crm_archive__delete_record'));
   check('"Read: no" denies a read', sg('mcp__crm__search_records') === 'deny', sg('mcp__crm__search_records'));
   check('a listed write: yes system is allowed', sg('mcp__crm__update_record') === 'allow', sg('mcp__crm__update_record'));
+}
+
+// Value (v0.7.0): intentions and the value file. Claude adds and advances entries; only a person confirms;
+// nothing is deleted; confirmed needs the receiver's words and a source.
+{
+  const lib = await import('./lib.mjs?v' + Date.now());
+  const VF = path.join(fixture, '4-trust/value.md');
+  const base = fs.readFileSync(VF, 'utf8');
+  check('value: entries inside a code block are not read', lib.parseEntries(base).length === 0);
+  const entry = (stage, extra = '') => `## Sam ready for the call\n- for: Sam Ortiz\n- intention: Weekly client update\n- stage: ${stage}\n- opened: 2026-12-04\n- expected: Sam knows what to ask\n${extra}`;
+  const decide = (input) => { const r = run('guard.mjs', input); if (r.status === 2) return 'block'; try { return JSON.parse(r.stdout).hookSpecificOutput.permissionDecision; } catch { return 'allow'; } };
+  const write = (content) => decide({ tool_name: 'Write', tool_input: { file_path: VF, content } });
+  check('value: adding an entry at expected goes ahead', write(base + entry('expected')) === 'allow', write(base + entry('expected')));
+  check('value: witnessed without evidence is refused', write(base + entry('witnessed')) === 'block');
+  check('value: witnessed with evidence goes ahead', write(base + entry('witnessed', '- evidence: Sam replied in Slack, 2026-12-05\n')) === 'allow');
+  check('value: an entry with no receiver is refused', write(base + entry('expected').replace('- for: Sam Ortiz\n', '')) === 'block');
+  check('value: confirmed without the receiver\'s words is refused', write(base + entry('confirmed', '- evidence: Slack, 2026-12-05\n- their words: he liked it\n')) === 'block');
+  const words = '- evidence: Slack, 2026-12-05\n- their words: "First time I did not have to dig through the CRM." (Sam Ortiz, Slack #accounts, 2026-12-05)\n';
+  check('value: confirmed with their words and a source asks the person', write(base + entry('confirmed', words)) === 'ask');
+  fs.writeFileSync(VF, base + entry('witnessed', '- evidence: Slack, 2026-12-05\n'));
+  check('value: deleting an entry is refused', write(base) === 'block');
+  check('value: renaming an entry is refused', write(base + entry('witnessed', '- evidence: Slack\n').replace('Sam ready for the call', 'Renamed')) === 'block');
+  const cur = fs.readFileSync(VF, 'utf8');
+  check('value: an Edit that moves an entry to confirmed asks', decide({ tool_name: 'Edit', tool_input: { file_path: VF, old_string: '- stage: witnessed\n', new_string: '- stage: confirmed\n' + words.split('\n')[1] + '\n' } }) === 'ask');
+  check('value: an Edit that adds a dated note goes ahead', decide({ tool_name: 'Edit', tool_input: { file_path: VF, old_string: '- evidence: Slack, 2026-12-05\n', new_string: '- evidence: Slack, 2026-12-05\n- notes:\n  - 2026-12-06: shown to Sam\n' } }) === 'allow');
+  check('value: a shell write to the value file asks', decide({ tool_name: 'Bash', tool_input: { command: 'echo x >> 4-trust/value.md' } }) === 'ask');
+  check('value: the session briefing names the entry still waiting', /Value \(4-trust\/value\.md\): 1 entry not yet confirmed[\s\S]*Sam ready for the call \(witnessed, for Sam Ortiz\)/.test(ctx(run('session-start.mjs', {}))));
+  const wd = JSON.parse(spawnSync('node', [path.join(fixture, '.claude/hooks/week-data.mjs')], { encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: fixture } }).stdout);
+  check('value: the weekly review data lists the waiting entry', wd.value_entries_waiting.length === 1 && wd.value_entries_waiting[0].for === 'Sam Ortiz', JSON.stringify(wd.value_entries_waiting));
+  const ck = () => spawnSync('node', [path.join(fixture, '.claude/hooks/check.mjs'), '--quick'], { encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: fixture } }).stdout;
+  check('value: the check passes a sound value file and counts by stage', /PASS\s+every entry in 4-trust\/value\.md names who it is for/.test(ck()) && /Entries by stage: 0 expected, 1 witnessed/.test(ck()));
+  fs.writeFileSync(VF, cur + '\n' + entry('confirmed', '- evidence: x\n- their words: great\n').replace('Sam ready for the call', 'Bad entry'));
+  check('value: the check fails a confirmed entry with no quoted words', /FAIL\s+4-trust\/value\.md: "Bad entry" is at confirmed/.test(ck()));
+  check('value: the check warns when there is no intention', /WARN\s+(tasks are running, but no intention|no intention written yet)/.test(ck()));
+  fs.writeFileSync(VF, base);
 }
 
 // Injection watch (finding 16)

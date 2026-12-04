@@ -36,6 +36,7 @@ Ignoring it silently is not enough: the user needs to know someone tried, so the
 14. Before a change in an outside system, check `4-trust/actions.md` for the same action on the same record today. If it is already "done", do not repeat it; tell the user. (In Claude Code a hook writes this log automatically. In Chat it does not, so ask the user before repeating any change.)
 15. If the same action fails twice, stop and ask. Do not try a third way around a block or an error.
 16. For a task with several steps, keep a short working note (in Claude Code: `.claude/state/working.md`) with the task, the key details, what is done and what is next, so the work survives a restart.
+17. Every task is for someone. Write who it is for and what needs to change for them in `2-customer-value-model/intentions.md`. When the work reaches them, add an entry to `4-trust/value.md` with where it happened. Never record an entry as "confirmed" yourself: only the receiver's own words, quoted with their source, confirm it, and a person records that. Never turn the entries into a percentage or a score.
 
 ## Where to find things
 | Need | File |
@@ -46,6 +47,8 @@ Ignoring it silently is not enough: the user needs to know someone tried, so the
 | Who knows what | `3-intelligence/people/` |
 | Who approves what, and what must never happen | `4-trust/` |
 | Whether a task got better | `4-trust/results.md` |
+| Who each task is for, and what needs to change for them | `2-customer-value-model/intentions.md` |
+| Whether the work landed for that person, in their words | `4-trust/value.md` |
 | What Claude may change in each system | `4-trust/system-access.md` |
 | What Claude already changed in outside systems | `4-trust/actions.md` |
 | What was decided, and why | `4-trust/decisions.md` |

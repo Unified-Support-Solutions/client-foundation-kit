@@ -2,6 +2,15 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.7.0 (2026-12-04)
+Adds the recipient's side, from the Value-First Team's Value Graph canon: time saved shows whether a task got faster; this shows whether it helped the person it was for. Plain words on client surfaces, with CARE record and Value Entry named once and linked. Built before the walk with Chris (Ryan, 2026-12-04); the shape can change after it.
+- **Intentions:** `2-customer-value-model/intentions.md`: who each task is for and what needs to change for them, written when the task is chosen and kept apart from what landed.
+- **What landed:** `4-trust/value.md`: one entry per moment, five stages (expected, witnessed, shown, confirmed, settled). Words, never a score; never deleted; the doer never confirms.
+- **Enforced in Claude Code:** the guard lets Claude add and advance entries, refuses a deleted or renamed entry, refuses witnessed without evidence and confirmed or settled without the receiver's quoted words and a source, and asks the person before anything is recorded as confirmed. The sandbox blocks shell writes to the file.
+- **Read everywhere:** the check (a VALUE section; counts by stage, never a percentage; entries waiting over 30 days), the session briefing (entries still waiting), the weekly review (opens with "did it land?"), the overnight look-back (flags a receiver's words as a possible note), `find-next-task` (who receives the task), the setup prompt (Step 3 asks who it is for; Steps 5 and 7 write the intention and the first entry), and rule 17 in `CLAUDE.md` and the Chat rules.
+- **Upgrade:** adds both files to existing clients and reports rule 17 for the client's `CLAUDE.md`.
+- **Tests:** 17 new hook checks.
+
 ## 0.6.1 (2026-12-03)
 Getting ready for the first real client (`docs/plans/2026-12-03-first-client-readiness.md`). No change to the hooks or the installer.
 - **Release zip:** `scripts/build-release-zip.sh` builds `dist/client-foundation-kit-<version>.zip` from a release tag: the foundation, the shared plugin, the setup prompt and the overview.

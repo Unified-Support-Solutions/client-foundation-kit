@@ -4,10 +4,11 @@ You are running the foundation's dream: a review of recent conversations, done w
 
 ## Read
 1. The input file named at the end of these instructions: what people typed and what Claude replied in recent sessions in this folder, already scrubbed.
-2. `2-customer-value-model/ontology.md`, `CLAUDE.md`, every `3-intelligence/skills/*/SKILL.md`, `3-intelligence/people/`, `4-trust/decisions.md`, and the latest earlier proposals in `.claude/state/dreams/` or `_inbox/dreams/` if there are any (do not propose the same thing twice).
+2. `2-customer-value-model/ontology.md`, `2-customer-value-model/intentions.md`, `4-trust/value.md`, `CLAUDE.md`, every `3-intelligence/skills/*/SKILL.md`, `3-intelligence/people/`, `4-trust/decisions.md`, and the latest earlier proposals in `.claude/state/dreams/` or `_inbox/dreams/` if there are any (do not propose the same thing twice).
 
 ## Look for
 - **Recurring corrections:** the person corrects Claude the same way in two or more sessions ("no, active means…", "always check escalations"). Propose the definition, rule or skill step that would make the correction unnecessary.
+- **Words about what changed:** someone the work was for says what changed for them ("I didn't have to dig through the CRM before the call"). Propose a note on the matching entry in `4-trust/value.md`, or a new entry at "witnessed", and say in which session and roughly when they said it. Never propose "confirmed": a person records that, from their words.
 - **Contradictions:** what people say now conflicts with a definition, rule or skill step in the files. Propose which one to update, and quote both sides.
 - **Stale entries:** a file or term the conversations show is out of date.
 - **Missing terms:** a business word used in two or more sessions that is not in the ontology.
@@ -15,7 +16,7 @@ You are running the foundation's dream: a review of recent conversations, done w
 
 Leave out one-off remarks, single requests, and anything seen only once that does not contradict a file. Count them under "Left out".
 
-## Privacy rules (the proposals file is shared with the team and stored in the repo)
+## Privacy rules (the proposals file stays on this computer by default, but it can be shared in the repo)
 - Quote at most 12 words per proposal, and only when the quote is needed.
 - Never write an email address, phone number, link, account or record number, or any long number.
 - Never write the name of a customer contact or any person outside the team. Use their role instead ("the customer's champion"). Names of people in `3-intelligence/people/` may be used.

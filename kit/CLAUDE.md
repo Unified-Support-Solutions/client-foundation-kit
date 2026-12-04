@@ -41,6 +41,7 @@ When this file and a person's `CLAUDE.local.md` disagree, this file wins for sha
 14. Before you change anything in an outside system, read today's rows in `4-trust/actions.md`. If the same action on the same record is already "done", do not repeat it. Tell the user instead.
 15. If the same action fails twice, stop and ask. Do not try a third way around a block or an error.
 16. For a task with several steps, keep `.claude/state/working.md` up to date: the task, the key details (names, numbers, records), what is done and what is next. When the task is done, empty the file.
+17. Every task is for someone. When a task is chosen, write who it is for and what needs to change for them in `2-customer-value-model/intentions.md`. When the work reaches that person, add an entry to `4-trust/value.md` with where it happened. Never record an entry as "confirmed" yourself: only the receiver's own words, quoted with their source, confirm it, and a person records that.
 
 ## Systems we work in
 {{SYSTEMS}}

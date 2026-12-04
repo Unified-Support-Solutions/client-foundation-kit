@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(dir, '../..');
 process.env.CLAUDE_PROJECT_DIR = root;
-const { loadOntology, lintOntology, parseExpected, scoreEval } = await import('./lib.mjs');
+const { loadOntology, lintOntology, parseExpected, scoreEval, parseEntries, valueProblems, stageOf, VALUE_STAGES } = await import('./lib.mjs');
 const rd = (p) => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return null; } };
 const counts = { PASS: 0, WARN: 0, FAIL: 0 };
 const say = (lvl, msg) => { counts[lvl]++; console.log(`${lvl.padEnd(4)}  ${msg}`); };
@@ -119,6 +119,24 @@ for (const s of taskSkills) {
   const md = rd(`3-intelligence/skills/${s}/SKILL.md`) || '';
   const missing = ['Done when', 'Stop and ask when'].filter((h) => !new RegExp(`^##\\s+${h}`, 'mi').test(md));
   missing.length ? say('WARN', `skill ${s} has no "${missing.join('" or "')}" section: Claude needs to know when to stop`) : say('PASS', `skill ${s} says when it is done and when to stop`);
+}
+
+console.log('\nVALUE (did it land, and for whom?)');
+{
+  const intents = parseEntries(rd('2-customer-value-model/intentions.md') || '');
+  const vfile = rd('4-trust/value.md');
+  const entries = parseEntries(vfile || '');
+  if (!rd('2-customer-value-model/intentions.md')) say('WARN', '2-customer-value-model/intentions.md is missing: upgrade the foundation to add it');
+  else if (intents.length) say('PASS', `${intents.length} intention(s): who the work is for, and what needs to change for them`);
+  else say('WARN', rows.length ? 'tasks are running, but no intention is written: who is this work for, and what needs to change for them? (2-customer-value-model/intentions.md)' : 'no intention written yet: when you choose a task, write who it is for and what needs to change for them');
+  if (!vfile) say('WARN', '4-trust/value.md is missing: upgrade the foundation to add it');
+  else {
+    const problems = valueProblems(entries);
+    problems.length ? say('FAIL', `4-trust/value.md: ${problems.join(' ')}`) : say('PASS', entries.length ? 'every entry in 4-trust/value.md names who it is for, and every confirmed one quotes them with a source' : '4-trust/value.md is ready (no entries yet)');
+    if (entries.length) console.log(`NOTE  Entries by stage: ${VALUE_STAGES.map((s) => `${entries.filter((e) => stageOf(e) === s).length} ${s}`).join(', ')}. A count to read, not a score.`);
+    const old = entries.filter((e) => stageOf(e) === 'expected' && /^\d{4}-\d{2}-\d{2}$/.test(e.fields.opened || '') && Date.now() - Date.parse(e.fields.opened) > 30 * 864e5 && !e.notes.some((n) => Date.now() - Date.parse(n.slice(0, 10)) <= 30 * 864e5));
+    if (old.length) say('WARN', `${old.length} entr${old.length === 1 ? 'y has' : 'ies have'} waited at "expected" for over 30 days with no note: ${old.map((e) => e.name).join(', ')}. Did it land? Add a dated line either way.`);
+  }
 }
 
 console.log('\nTRUST');

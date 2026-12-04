@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const root = process.env.CLAUDE_PROJECT_DIR || path.resolve(dir, '../..');
 process.env.CLAUDE_PROJECT_DIR = root;
-const { loadOntology } = await import('./lib.mjs');
+const { loadOntology, parseEntries, stageOf } = await import('./lib.mjs');
 const i = process.argv.indexOf('--days');
 const days = i > 0 ? Number(process.argv[i + 1]) || 7 : 7;
 const to = new Date(); const from = new Date(to - days * 864e5);
@@ -39,12 +39,17 @@ for (const dd of ['.claude/state/dreams', '_inbox/dreams']) try { dreams.push(..
 let reviews = [];
 try { reviews = fs.readdirSync(path.join(root, '4-trust/reviews')).filter((f) => /^\d{4}-\d{2}-\d{2}\.md$/.test(f)).sort(); } catch {}
 
+const valueEntries = parseEntries(rd('4-trust/value.md'));
+const touched = (e) => [e.fields.opened || '', ...e.notes.map((n) => n.slice(0, 10)), ...(e.fields['their words'] || '').match(/\d{4}-\d{2}-\d{2}/g) || []].some((d) => d >= iso(from) && d <= iso(to));
 const out = {
   period: { from: iso(from), to: iso(to), days },
   last_review: reviews.at(-1) || null,
   change_log_this_period: rows('4-trust/change-log.md').filter(inWeek),
   results_this_period: results.filter((r) => r[0] >= iso(from) && r[0] <= iso(to)).map((r) => ({ date: r[0], task: r[1], before: r[2], after: r[3], keep: r[4] })),
   results_by_task_all_time: byTask,
+  intentions: parseEntries(rd('2-customer-value-model/intentions.md')).map((e) => ({ name: e.name, for: e.fields.for || '', hope: e.fields.hope || '' })),
+  value_entries_this_period: valueEntries.filter(touched).map((e) => ({ name: e.name, for: e.fields.for || '', intention: e.fields.intention || '', stage: stageOf(e), expected: e.fields.expected || '', their_words: e.fields['their words'] || '', notes: e.notes })),
+  value_entries_waiting: valueEntries.filter((e) => ['expected', 'witnessed', 'shown'].includes(stageOf(e))).map((e) => ({ name: e.name, for: e.fields.for || '', stage: stageOf(e), opened: e.fields.opened || '' })),
   decisions_this_period: rows('4-trust/decisions.md').filter(inWeek),
   outside_system_actions_this_period: rows('4-trust/actions.md').filter(inWeek),
   terms: { total: terms.length, to_confirm: terms.filter((t) => (t.status || '').toLowerCase() !== 'confirmed' && (t.status || '').toLowerCase() !== 'retired').map((t) => `${t.term} (owner: ${t.owner || 'none'})`), stale_confirmed: stale },

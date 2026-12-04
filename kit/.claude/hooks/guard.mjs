@@ -9,7 +9,7 @@
 //  - asks the person before Claude changes a trust file or the foundation's settings
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, readStdin } from './lib.mjs';
+import { ROOT, readStdin, parseEntries, valueProblems, stageOf } from './lib.mjs';
 
 const { tool_name = '', tool_input = {} } = readStdin();
 const block = (why) => { process.stderr.write(`Blocked by 4-trust guard: ${why}`); process.exit(2); };
@@ -22,12 +22,41 @@ const isSecretPath = (p) => {
 };
 const real = (p) => { try { return fs.realpathSync(path.resolve(ROOT, norm(p))); } catch { return null; } };
 const secret = (p) => isSecretPath(p) || (real(p) && isSecretPath(real(p)));
-const TRUST = ['4-trust/system-access.md', '4-trust/decisions.md', '4-trust/actions.md', '4-trust/read-operations.md', '4-trust/dreaming.md', '.claude/settings.json', '.claude/settings.local.json'];
+const TRUST = ['4-trust/value.md', '4-trust/system-access.md', '4-trust/decisions.md', '4-trust/actions.md', '4-trust/read-operations.md', '4-trust/dreaming.md', '.claude/settings.json', '.claude/settings.local.json'];
 const trustFile = (p) => { const n = norm(p); const r = real(p); return TRUST.some((t) => n === t || n.endsWith('/' + t) || (r && norm(r).endsWith('/' + t))); };
+
+// The value file: Claude adds and advances entries; only a person confirms; nothing is deleted.
+const isValueFile = (p) => { const n = norm(p); const r = real(p); return n === '4-trust/value.md' || n.endsWith('/4-trust/value.md') || (r && norm(r).endsWith('/4-trust/value.md')); };
+const applyEdit = (text, e) => {
+  const o = e.old_string ?? '', n = e.new_string ?? '';
+  if (!o) return text === '' ? n : null;
+  if (!text.includes(o)) return null;
+  return e.replace_all ? text.split(o).join(n) : text.replace(o, () => n);
+};
+function checkValueFile(p) {
+  let cur = ''; try { cur = fs.readFileSync(path.resolve(ROOT, norm(p)), 'utf8'); } catch {}
+  let next = null;
+  if (tool_name === 'Write') next = String(tool_input.content ?? '');
+  else if (tool_name === 'Edit') next = applyEdit(cur, tool_input);
+  else if (tool_name === 'MultiEdit') next = (tool_input.edits || []).reduce((t, e) => (t === null ? null : applyEdit(t, e)), cur);
+  else ask('This changes 4-trust/value.md. Approve only if the change is right.');
+  if (next === null) process.exit(0);   // the edit cannot apply; the tool reports that itself
+  const before = parseEntries(cur), after = parseEntries(next);
+  const kept = new Set(after.map((e) => e.name));
+  const gone = before.filter((e) => !kept.has(e.name)).map((e) => `"${e.name}"`);
+  if (gone.length) block(`entries in 4-trust/value.md are never deleted or renamed (${gone.join(', ')}). Add a dated line under "notes" instead.`);
+  const problems = valueProblems(after);
+  if (problems.length) block(problems.join(' '));
+  const was = Object.fromEntries(before.map((e) => [e.name, e]));
+  const personOnly = after.filter((e) => ['confirmed', 'settled'].includes(stageOf(e)) && (!was[e.name] || stageOf(was[e.name]) !== stageOf(e) || JSON.stringify(was[e.name].fields) !== JSON.stringify(e.fields)));
+  if (personOnly.length) ask(`This records ${personOnly.map((e) => `"${e.name}" as ${stageOf(e)}`).join(', ')}. Only a person records this, from the receiver's own words. Approve only if the quoted words are the receiver's and the source is right.`);
+  process.exit(0);
+}
 
 if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool_name)) {
   const p = tool_input.file_path || tool_input.notebook_path || '';
   if (secret(p)) block('secrets and .env files must not be stored in this foundation.');
+  if (isValueFile(p)) checkValueFile(p);
   if (trustFile(p)) ask(`This changes ${norm(p)}, a trust file. Approve only if you want this change to your rules or records.`);
   process.exit(0);
 }

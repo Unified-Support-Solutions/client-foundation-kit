@@ -33,6 +33,8 @@ For each task, ask the user, or estimate and mark "(est.)":
 
 Then note the cost if the result is wrong: low, medium or high.
 
+Then ask who the task is for: the person or team who receives the result, and what needs to change for them if it went well. A task with no clear receiver is a weaker first choice, whatever its score. Write the answer beside the candidate; when a task is chosen, it becomes its intention in `2-customer-value-model/intentions.md`.
+
 **Score** = the sum of the four measures (4 to 12).
 
 ## Step 3. Recommend the first task
@@ -40,7 +42,8 @@ A good first task:
 - has a high score
 - has a low or medium cost if wrong
 - has a clear "done": you can see the finished result
-- has a person who can check the result before it is used.
+- has a person who can check the result before it is used
+- has a clear receiver: someone who can say, in their own words, whether it helped.
 
 Do not recommend as the first task:
 - a task with a high cost if wrong, such as a payment, a contract or a mass email to customers
