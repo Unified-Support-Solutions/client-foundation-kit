@@ -2,6 +2,14 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.7.1 (2026-12-04)
+From the MainBrain repo-structure review of 2026-12-04: the kit's own load and cost are measured and held down.
+- **Startup load:** `check.mjs --load` reads `/context` (no model call) and fails if this folder's instruction files pass 6k tokens or the briefing passes 3k; the total is reported, with a warning above 25k, because most of it comes from the computer's own tools and connected apps. `--live` runs it too. Measured on the Northwind test client: 1.5k for the folder's files, 0.8k for the briefing, 17.9k in total on the builder's Mac.
+- **Hook cost:** tests hold the briefing under 2,000 characters, the meaning step to six definitions and 3,000 characters per prompt, and every hook under a second. Measured: 22 to 28 ms per hook call.
+- **Meaning step:** the six-term cap now says how many terms it left out, instead of dropping them silently, and long definitions are cut at 3,000 characters.
+- **Rehearsal:** the readiness plan seals the expected results before the rehearsal runs, with a different grader.
+- Not adopted, with reasons in the session: logs out of git (the trust records are the team's shared record), folder-scoped rules and role files (later; small payoff at today's size).
+
 ## 0.7.0 (2026-12-04)
 Adds the recipient's side, from the Value-First Team's Value Graph canon: time saved shows whether a task got faster; this shows whether it helped the person it was for. Plain words on client surfaces, with CARE record and Value Entry named once and linked. Built before the walk with Chris (Ryan, 2026-12-04); the shape can change after it.
 - **Intentions:** `2-customer-value-model/intentions.md`: who each task is for and what needs to change for them, written when the task is chosen and kept apart from what landed.

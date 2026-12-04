@@ -1,6 +1,7 @@
 // Foundation check: is this client's setup complete and working?
 // Run: node .claude/hooks/check.mjs          (structure, content, hooks)
-//      node .claude/hooks/check.mjs --live   (also opens a real Claude Code session; costs one short call)
+//      node .claude/hooks/check.mjs --load   (what a new session loads at startup; no model call)
+//      node .claude/hooks/check.mjs --live   (the load, plus a real Claude Code session; costs one short call)
 //      node .claude/hooks/check.mjs --evals  (runs each task skill on its saved examples; one call per case)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(dir, '../..');
 process.env.CLAUDE_PROJECT_DIR = root;
-const { loadOntology, lintOntology, parseExpected, scoreEval, parseEntries, valueProblems, stageOf, VALUE_STAGES } = await import('./lib.mjs');
+const { loadOntology, lintOntology, parseExpected, scoreEval, parseEntries, valueProblems, stageOf, VALUE_STAGES, parseContextUsage } = await import('./lib.mjs');
 const rd = (p) => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return null; } };
 const counts = { PASS: 0, WARN: 0, FAIL: 0 };
 const say = (lvl, msg) => { counts[lvl]++; console.log(`${lvl.padEnd(4)}  ${msg}`); };
@@ -305,6 +306,23 @@ if (process.argv.includes('--evals')) {
     } catch {}
   }
   console.log('NOTE  Last answers are saved in .claude/state/eval-*.md for a person to read.');
+}
+
+if (process.argv.includes('--load') || process.argv.includes('--live')) {
+  // What a new session loads before anyone types. No model call: /context is read locally.
+  console.log('\nSTARTUP LOAD (what a new session loads before anyone types)');
+  const LIMIT_FOLDER = 6000, LIMIT_MESSAGES = 3000, LIMIT_TOTAL = 25000;
+  const r = spawnSync('claude', ['-p', '/context', '--setting-sources', 'project,local'], { cwd: root, encoding: 'utf8', timeout: 120000, input: '' });
+  const u = r.error || r.status !== 0 ? null : parseContextUsage(r.stdout, fs.realpathSync(root));
+  if (!u || u.total === null) say('FAIL', `could not read the startup load (${r.error ? r.error.message : `exit ${r.status}`}): the load is unknown, not small`);
+  else {
+    const k = (n) => `${(n / 1000).toFixed(1)}k`;
+    u.folder <= LIMIT_FOLDER ? say('PASS', `this folder's instruction files load ${k(u.folder)} tokens (limit ${k(LIMIT_FOLDER)})`) : say('FAIL', `this folder's instruction files load ${k(u.folder)} tokens, over the ${k(LIMIT_FOLDER)} limit: move detail out of CLAUDE.md into the layer files`);
+    u.messages === null ? say('WARN', 'the briefing size could not be read') : u.messages <= LIMIT_MESSAGES ? say('PASS', `the session briefing and first messages are ${k(u.messages)} tokens (limit ${k(LIMIT_MESSAGES)})`) : say('FAIL', `the session briefing and first messages are ${k(u.messages)} tokens, over the ${k(LIMIT_MESSAGES)} limit`);
+    const outside = u.files.filter((f) => !f.inFolder);
+    if (outside.length) console.log(`NOTE  Also loaded from outside this folder (this computer's own settings): ${outside.map((f) => `${f.path} ${k(f.tokens || 0)}`).join(', ')}`);
+    u.total <= LIMIT_TOTAL ? say('PASS', `total at startup ${k(u.total)} tokens (limit ${k(LIMIT_TOTAL)})`) : say('WARN', `total at startup ${k(u.total)} tokens, over ${k(LIMIT_TOTAL)}. Most of it can come from this computer's tools and connected apps, not the foundation: see /context`);
+  }
 }
 
 if (process.argv.includes('--live')) {

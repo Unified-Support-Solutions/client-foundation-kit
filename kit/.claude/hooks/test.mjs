@@ -284,6 +284,34 @@ check('guard allows a normal command', run('guard.mjs', { tool_name: 'Bash', too
   fs.writeFileSync(VF, base);
 }
 
+// Load and cost (v0.7.1): what the kit adds to every session stays small, and the startup check reads
+// /context correctly.
+{
+  const lib = await import('./lib.mjs?load' + Date.now());
+  const sample = [
+    '## Context Usage', '', '**Model:** claude-opus-5-5  ', '**Tokens:** 18k / 1m (2%)', '',
+    '| Category | Tokens | Percentage |', '|---|---|---|', '| System prompt | 2.8k | 0.3% |', '| Messages | 800 | 0.1% |', '',
+    '### Memory Files', '', '| Type | Path | Tokens |', '|---|---|---|',
+    '| Project | /Users/someone/.claude/CLAUDE.md | 1.1k |', '| Project | /work/acme-foundation/CLAUDE.md | 1.3k |', '| Local | /work/acme-foundation/CLAUDE.local.md | 198 |',
+  ].join('\n');
+  const u = lib.parseContextUsage(sample, '/work/acme-foundation');
+  check('load: /context is read (total, briefing, this folder\'s files only)', u.total === 18000 && u.messages === 800 && u.folder === 1498 && u.files.length === 3, JSON.stringify(u));
+  check('load: unreadable /context output reads as unknown, not zero', lib.parseContextUsage('error: not signed in', '/x').total === null);
+  const timed = (f, input) => { const t0 = Date.now(); const r = run(f, input); return { ms: Date.now() - t0, out: r.stdout || '' }; };
+  const brief = timed('session-start.mjs', { session_id: 'load-test' });
+  check('cost: the session briefing stays under 2,000 characters of context', ctx({ stdout: brief.out }).length <= 2000, String(ctx({ stdout: brief.out }).length));
+  const ont = path.join(fixture, '2-customer-value-model/ontology.md'); const ontBefore = fs.readFileSync(ont, 'utf8');
+  const many = Array.from({ length: 20 }, (_, i) => `## Term${i}\n- says: word${i}\n- means: ${'A long definition. '.repeat(20)}\n- owner: Dana\n- status: to-confirm\n`).join('\n');
+  fs.writeFileSync(ont, ontBefore + '\n' + many);
+  const pm = timed('prompt-meaning.mjs', { prompt: Array.from({ length: 20 }, (_, i) => `word${i}`).join(' ') });
+  const pmText = ctx({ stdout: pm.out });
+  check('cost: a prompt that matches 20 terms adds at most 6 definitions and about 3,000 characters, and says what it left out', pmText.length <= 3200 && /14 more term\(s\) matched/.test(pmText), `${pmText.length} chars`);
+  fs.writeFileSync(ont, ontBefore);
+  const slow = [['session-start.mjs', { session_id: 'load-test' }], ['prompt-meaning.mjs', { prompt: 'live customers' }], ['guard.mjs', { tool_name: 'Edit', tool_input: { file_path: 'x.md' } }], ['guard.mjs', { tool_name: 'Bash', tool_input: { command: 'ls' } }], ['injection-watch.mjs', { tool_name: 'Read', tool_response: 'ordinary text' }], ['system-guard.mjs', { tool_name: 'mcp__crm__get_record' }], ['session-track.mjs', { tool_name: 'Edit', tool_input: { file_path: 'x.md' }, session_id: 'load-test' }]]
+    .map(([f, i]) => { const ms = Math.min(...[1, 2, 3].map(() => timed(f, i).ms)); return { f, ms }; }).filter((x) => x.ms > 1000);
+  check('cost: every hook finishes in under a second (best of three)', slow.length === 0, slow.map((x) => `${x.f} ${x.ms} ms`).join(', '));
+}
+
 // Injection watch (finding 16)
 {
   const iw = (resp) => ctx(run('injection-watch.mjs', { tool_name: 'Bash', tool_response: resp }));

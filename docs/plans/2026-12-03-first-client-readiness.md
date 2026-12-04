@@ -65,6 +65,8 @@ The questions as they were put:
 
 **How:** run the whole setup prompt with a made-up company and one real-looking recurring task. Then run the tour. Record each step's result in `docs/rehearsal-<date>.md`.
 
+**Seal the prediction first** (MainBrain repo-structure review, 2026-12-04): commit the expected result of every row below before the rehearsal runs, and have someone other than the kit's author grade it. Self-graded results are calibration, not proof. Include `node .claude/hooks/check.mjs --load` in the final check.
+
 | Step | What to verify | Pass when |
 |---|---|---|
 | Open the folder | The "trust this folder" question appears, and the session briefing names the foundation | The briefing shows; `/hooks` lists the foundation hooks |

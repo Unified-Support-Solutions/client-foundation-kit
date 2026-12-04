@@ -266,3 +266,19 @@ export function valueProblems(entries) {
   }
   return out;
 }
+
+// Read the output of `claude -p "/context"`: the total, what this folder's own instruction files add
+// (memory files inside the folder), and the messages (the session briefing among them). Tokens as numbers.
+export function parseContextUsage(text, root) {
+  const num = (v) => { const m = String(v || '').trim().match(/^([\d.]+)\s*([km])?/i); if (!m) return null; return Math.round(Number(m[1]) * (m[2] ? (m[2].toLowerCase() === 'k' ? 1000 : 1e6) : 1)); };
+  const total = num((String(text).match(/\*\*Tokens:\*\*\s*([\d.]+[km]?)/i) || [])[1]);
+  const messages = num((String(text).match(/^\|\s*Messages\s*\|\s*([\d.]+[km]?)/im) || [])[1]);
+  const rootN = String(root).replace(/\\/g, '/').replace(/\/$/, '');
+  const files = [];
+  for (const m of String(text).matchAll(/^\|\s*(Project|Local|User|Managed)\s*\|\s*([^|]+?)\s*\|\s*~?([\d.]+[km]?)\s*\|/gim)) {
+    const p = m[2].replace(/\\/g, '/');
+    files.push({ type: m[1], path: p, tokens: num(m[3]), inFolder: p === rootN || p.startsWith(rootN + '/') });
+  }
+  const folder = files.filter((f) => f.inFolder).reduce((a, f) => a + (f.tokens || 0), 0);
+  return { total, messages, folder, files };
+}
