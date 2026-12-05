@@ -2,6 +2,20 @@
 
 Versions match `kit/.claude/KIT_VERSION` and the `foundation` plugin version. Clients upgrade tools with `node <kit repo>/kit/.claude/install.mjs <client folder> --upgrade`; the shared skills update through the plugin marketplace.
 
+## 0.8.2 (2026-12-04)
+From the first real setup (Ryan, Claude desktop app, sandbox on, auto permission mode): one fix per finding, each with a test.
+- **Auto mode answered the "ask" prompts.** In auto, bypass or don't-ask permission mode nobody sees an "ask", so the system guard and the trust-file guard now refuse instead, and say how to get a person (switch to the default mode). The setup skill and the tour check the mode first.
+- **Trust files from the shell:** refused with "use the Edit tool, which asks the person", instead of a bare sandbox error.
+- **The Bash guard read here-document text as commands:** text written by a here-document is data now, and a block says which command or pattern matched.
+- **"chosen (reason)"** counts as chosen in the task-candidates check (and "candidate (…)" as a candidate).
+- **Dreaming:** a session is read 20,000 characters per run (was 6,000), 80,000 in total; skill and file text the app loaded is not conversation; team members (from CLAUDE.md's "Who we are", CLAUDE.local.md and the people files) are exempt as whole names; sentence starters such as "Step" or "Hi" are not names; dates and times survive the scrub.
+- **Scheduling inside the sandbox:** `--status` says the scheduler cannot be read there instead of "not scheduled", and the check reports that; `--schedule` prints the one command to run in Terminal when the sandbox blocks it, and the setup skill expects that.
+- **Injection watch:** reading the foundation's own rule files (CLAUDE.md, the READMEs, `.claude/`) is not scanned; the layers, `_inbox/` and everything from outside still are.
+- **The check no longer calls `claude plugin`** (which reaches the network) unless asked with `--plugins`.
+- **Known reads:** the claude.ai connectors' read-only tools (HubSpot, Gmail, Calendar, Drive, Docs, Sheets, Slides, Slack, Linear), 60 to 102, so reads are no longer logged or asked as changes.
+- **Skill text:** the regulated-data question explains what counts (and that most teams answer no); the tour says what each command shows in the desktop app, that the meaning test must be typed as a plain message, and finds its sample email and menu inside the folder (the plugin-only path did not resolve once the skills moved into the folder).
+- **Tests:** 12 new checks; 4 older ones updated to the new behaviour.
+
 ## 0.8.1 (2026-12-04)
 - **Template repo:** `Unified-Support-Solutions/client-foundation-template`, a GitHub template holding just the foundation folder. `scripts/build-template.sh` builds it from a release tag through a real install, so the kit's fingerprints ship with it and later upgrades recognize every kit file.
 - The check's unfilled-blanks line now says to open Claude Code and say hi.

@@ -4,7 +4,7 @@ A working foundation for a client who uses Claude: their folder in the five laye
 
 **How it grows:** start with one task the client does again and again. Record how it is done today (the baseline), build only the context that task needs, run it once for real, and measure the result. Later tasks fill the other layers. The value is a practice that gets measurably better, not the folders themselves.
 
-**Version:** 0.8.1 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
+**Version:** 0.8.2 (see `CHANGELOG.md`). Built and tested on a simulated client; not yet used with a real one. Open items are at the top of `docs/build-record-2026-11-28.md`.
 
 **Repo:** private, `Unified-Support-Solutions/client-foundation-kit`. Local clone in MainBrain: `.products/client-foundation-kit/` (MainBrain's git ignores it; this repo records it).
 
@@ -69,7 +69,7 @@ client-foundation-kit/
 | `kit/2-customer-value-model/ontology.md` | Each business term: the words people type for it, its definition, where it lives, its owner and its status. Claude treats an unconfirmed term as a question |
 | `kit/4-trust/` | `change-log.md` (what changed, who), `actions.md` (changes made in outside systems, written automatically), `results.md` (before and after per task run), `decisions.md` (what was decided, who, why), `system-access.md` (what Claude may change in each outside system, and who approves), `reviews/` (weekly reviews) |
 | `kit/.claude/settings.json` + `hooks/` | The automatic steps, below |
-| `kit/.claude/hooks/check.mjs` | Checks the whole setup and ends with READY, WORKING with gaps, or NOT READY. `--load` reads what a new session loads at startup (`/context`, no model call) and fails if the folder's own files pass 6k tokens or the briefing passes 3k; `--live` runs the load and confirms the context reaches a real Claude Code session; `--evals` runs each task skill's saved test cases; `--quick` skips the slow parts |
+| `kit/.claude/hooks/check.mjs` | Checks the whole setup and ends with READY, WORKING with gaps, or NOT READY. `--load` reads what a new session loads at startup (`/context`, no model call) and fails if the folder's own files pass 6k tokens or the briefing passes 3k; `--plugins` also lists and validates the Cowork plugin (it reaches the network, so it is off by default); `--live` runs the load and confirms the context reaches a real Claude Code session; `--evals` runs each task skill's saved test cases; `--quick` skips the slow parts |
 | `kit/.claude/install.mjs` | The installer and upgrader. Preview first; never overwrites the client's content |
 | `kit/.claude-plugin/` | Makes the client's own repo a plugin for their own task skills, so those reach Chat and Cowork too |
 
